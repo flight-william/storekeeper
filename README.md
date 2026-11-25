@@ -145,6 +145,7 @@ exception's type and place only). The text report goes to stderr. stdout is ASCI
 | `check-icon <App.app>` | `mode: "app"`, `app`, `assets_car`, `icon_name`, `icon_found` |
 | `check-icon --store-page URL` | `mode: "store_page"`, `url`, `share_image`, `placeholder` |
 | `api` | `live`, `plan` (list of `method`, `path`, `query`, `body`), and live: `response` |
+| `check-submission` | `live`, `app`, `ready` (`null` in a dry run), `rows` (list of `check`, `ok`, `detail`), `not_checked`, and in a dry run: `plan` (exit 4) |
 
 `stand_in` is true only when a test's fake `security` answered (see Tests).
 
@@ -153,7 +154,7 @@ exception's type and place only). The text report goes to stderr. stdout is ASCI
 | Exit | Meaning | Error codes |
 |---|---|---|
 | 0 | ok | |
-| 1 | a finding or a refusal | `key_absent`, `key_invalid`, `path_refused`, `write_refused`, `api_error`, `icon_missing`, `icon_placeholder`, `command_failed` |
+| 1 | a finding or a refusal | `key_absent`, `key_invalid`, `path_refused`, `write_refused`, `api_error`, `icon_missing`, `icon_placeholder`, `submission_incomplete`, `command_failed` |
 | 2 | usage, or a setting not set | `usage`, `env_missing` |
 | 3 | the keychain is locked | `keychain_locked` |
 | 4 | cannot tell: stop, do not retry blindly | `cannot_tell`, `no_signer`, `no_response`, `unsure`, `internal` |
@@ -272,6 +273,41 @@ fails when the page's share image is that placeholder (known by its SHA-256 and
 size). It fetches only https on `apps.apple.com` and `*.mzstatic.com`, redirects
 included.
 
+## check-submission
+
+```sh
+storekeeper check-submission 1234567890                  # dry run: the first read it would send, exit 4
+storekeeper check-submission 1234567890 --live --json    # read, then report
+storekeeper check-submission 1234567890 --platform IOS --version 1.2 --live
+```
+
+Before Submit for Review: is the app's version ready? Read only. It sends GETs
+and nothing else, and needs `--live` like every request. It reads each editable
+version of the app (`--platform` and `--version` narrow them) and reports one
+row per requirement:
+
+- per version: a build attached, `VALID` and not expired; encryption declared
+  on that build; a copyright; at least one localization; per localization,
+  description, keywords and support URL (and What's New when a version of that
+  platform was released before), and screenshots, every one delivered, with a
+  shot in an iPhone 6.9" or 6.5" set on iOS and in a desktop set on macOS (an
+  iPad-only app fails this row: the check does not read the device family); App Review contact
+  (and the demo account when one is required), notes within 4000 characters
+- per app: a primary category; a privacy policy URL in every app info
+  language; every age rating question answered; content rights declared; a
+  current price; available in at least one territory
+
+Exit 0 when every row is ok. Exit 1 (`submission_incomplete`) when one is not:
+its `detail` says what is missing, and the message names every row that failed.
+A dry run exits 4 (`cannot_tell`), never 0: exit 0 means ready, and a dry run
+has read nothing. An id from the command line must be digits, and an id from
+Apple's answer goes into a path only as one plain segment (`path_refused`).
+A detail never shows a review contact or demo account, only which field is
+empty. `not_checked` lists what it cannot judge (app privacy has no API; the
+iPad set depends on the device family; screenshot sizes on other platforms),
+and a passing report names each one: look at them in App Store Connect. Anything your app adds (in-app purchases, Game
+Center, a price you decided on) is yours to check on top.
+
 ## Agent skill
 
 `skills/storekeeper/SKILL.md` teaches a coding agent to use Storekeeper safely.
@@ -292,7 +328,8 @@ Other agents read `AGENTS.md`, which points to the same file.
   terminal guards against accidents; it is not a boundary. Lock the keychain when
   no live work is planned.
 - One request per `api` call; multi-step workflows belong in your own code on
-  the library.
+  the library. `check-submission` is the one built-in multi-step command, and it
+  only reads.
 - Team API keys only.
 - The fences cover the release workflow above. Anything else needs `widen()`.
 - `check-icon --store-page` knows one placeholder image: no match means "not the

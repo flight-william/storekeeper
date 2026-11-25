@@ -1,0 +1,216 @@
+{
+  "/v1/apps/1000000001/appStoreVersions": {
+    "data": [
+      {
+        "type": "appStoreVersions",
+        "id": "v-ios",
+        "attributes": {
+          "platform": "IOS",
+          "versionString": "1.0",
+          "appStoreState": "PREPARE_FOR_SUBMISSION",
+          "copyright": "2026 Example Studio"
+        }
+      },
+      {
+        "type": "appStoreVersions",
+        "id": "v-old",
+        "attributes": {
+          "platform": "IOS",
+          "versionString": "0.9",
+          "appStoreState": "READY_FOR_SALE",
+          "copyright": "2026 Example Studio"
+        }
+      }
+    ]
+  },
+  "/v1/appStoreVersions/v-ios/build": {
+    "data": {
+      "type": "builds",
+      "id": "b-1",
+      "attributes": {
+        "version": "7",
+        "processingState": "VALID",
+        "usesNonExemptEncryption": false
+      }
+    }
+  },
+  "/v1/appStoreVersions/v-ios/appStoreVersionLocalizations": {
+    "data": [
+      {
+        "type": "appStoreVersionLocalizations",
+        "id": "loc-en",
+        "attributes": {
+          "locale": "en-US",
+          "description": "A calm puzzle.",
+          "keywords": "puzzle,calm",
+          "supportUrl": "https://example.com/help",
+          "whatsNew": "Calmer sounds."
+        }
+      }
+    ]
+  },
+  "/v1/appStoreVersionLocalizations/loc-en/appScreenshotSets": {
+    "data": [
+      {
+        "type": "appScreenshotSets",
+        "id": "set-67",
+        "attributes": {
+          "screenshotDisplayType": "APP_IPHONE_67"
+        }
+      }
+    ]
+  },
+  "/v1/appScreenshotSets/set-67/appScreenshots": {
+    "data": [
+      {
+        "type": "appScreenshots",
+        "id": "shot-1",
+        "attributes": {
+          "assetDeliveryState": {
+            "state": "COMPLETE",
+            "errors": []
+          }
+        }
+      }
+    ]
+  },
+  "/v1/appStoreVersions/v-ios/appStoreReviewDetail": {
+    "data": {
+      "type": "appStoreReviewDetails",
+      "id": "rd-1",
+      "attributes": {
+        "contactFirstName": "Ada",
+        "contactLastName": "Reviewer",
+        "contactPhone": "+10000000000",
+        "contactEmail": "ada@example.com",
+        "demoAccountRequired": false,
+        "notes": "Tap Play."
+      }
+    }
+  },
+  "/v1/apps/1000000001": {
+    "data": {
+      "type": "apps",
+      "id": "1000000001",
+      "attributes": {
+        "contentRightsDeclaration": "DOES_NOT_USE_THIRD_PARTY_CONTENT"
+      }
+    }
+  },
+  "/v1/apps/1000000001/appInfos": {
+    "data": [
+      {
+        "type": "appInfos",
+        "id": "info-live",
+        "attributes": {
+          "state": "READY_FOR_DISTRIBUTION"
+        }
+      },
+      {
+        "type": "appInfos",
+        "id": "info-1",
+        "attributes": {
+          "state": "PREPARE_FOR_SUBMISSION"
+        }
+      }
+    ]
+  },
+  "/v1/appInfos/info-1/primaryCategory": {
+    "data": {
+      "type": "appCategories",
+      "id": "GAMES"
+    }
+  },
+  "/v1/appInfos/info-1/ageRatingDeclaration": {
+    "data": {
+      "type": "ageRatingDeclarations",
+      "id": "age-1",
+      "attributes": {
+        "violenceCartoonOrFantasy": "NONE",
+        "profanityOrCrudeHumor": "NONE",
+        "gambling": false,
+        "lootBox": false,
+        "kidsAgeBand": null
+      }
+    }
+  },
+  "/v1/apps/1000000001/appPriceSchedule": {
+    "data": {
+      "type": "appPriceSchedules",
+      "id": "1000000001"
+    }
+  },
+  "/v1/apps/1000000001/appAvailabilityV2": {
+    "data": {
+      "type": "appAvailabilities",
+      "id": "avail-1"
+    }
+  },
+  "/v2/appAvailabilities/avail-1/territoryAvailabilities": {
+    "data": [
+      {
+        "type": "territoryAvailabilities",
+        "id": "ta-1",
+        "attributes": {
+          "available": true
+        },
+        "relationships": {
+          "territory": {
+            "data": {
+              "type": "territories",
+              "id": "USA"
+            }
+          }
+        }
+      },
+      {
+        "type": "territoryAvailabilities",
+        "id": "ta-2",
+        "attributes": {
+          "available": false
+        },
+        "relationships": {
+          "territory": {
+            "data": {
+              "type": "territories",
+              "id": "CHN"
+            }
+          }
+        }
+      }
+    ]
+  },
+  "/v1/appInfos/info-1/appInfoLocalizations": {
+    "data": [
+      {
+        "type": "appInfoLocalizations",
+        "id": "ail-en",
+        "attributes": {
+          "locale": "en-US",
+          "name": "Calm Puzzle",
+          "privacyPolicyUrl": "https://example.com/privacy"
+        }
+      }
+    ]
+  },
+  "/v1/appPriceSchedules/1000000001/manualPrices": {
+    "data": [
+      {
+        "type": "appPrices",
+        "id": "price-old",
+        "attributes": {
+          "startDate": null,
+          "endDate": "2026-01-01"
+        }
+      },
+      {
+        "type": "appPrices",
+        "id": "price-now",
+        "attributes": {
+          "startDate": "2026-01-01",
+          "endDate": null
+        }
+      }
+    ]
+  }
+}

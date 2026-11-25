@@ -42,7 +42,7 @@ report goes to stderr.
    | Exit | Meaning |
    |---|---|
    | 0 | ok |
-   | 1 | finding or refusal (`write_refused`, `api_error`, `key_absent`, `icon_missing`, ...) |
+   | 1 | finding or refusal (`write_refused`, `api_error`, `key_absent`, `icon_missing`, `submission_incomplete`, ...) |
    | 2 | usage or a missing setting |
    | 3 | keychain locked |
    | 4 | cannot tell |
@@ -87,11 +87,26 @@ storekeeper api GET /v1/builds --query 'filter[app]=<app id>' --all --json
 storekeeper api PATCH /v1/appStoreVersionLocalizations/<id> --body body.json --json
 storekeeper with-key --json xcrun notarytool history --key @ASC_KEY@ \
   --key-id "$ASC_KEY_ID" --issuer "$ASC_ISSUER"
+storekeeper check-submission <app id> --live --json        # before Submit for Review
 storekeeper check-icon path/to/Example.app --json          # before every upload
 storekeeper check-icon --store-page https://apps.apple.com/app/id<id> --json   # after release
 ```
 
 Run `storekeeper <command> --help` for every option.
+
+## Before Submit for Review
+
+- Run `storekeeper check-submission <app id> --json` and show the plan, like
+  any request. It exits 4 (`cannot_tell`): a dry run reads nothing, so it is
+  never a pass. With the owner's word, run it again with `--live`. It only reads.
+- Submit only when the live run exits 0 with `result.ready` true, the owner has
+  looked at each item in `result.not_checked`, and the owner has said yes to the
+  submission itself.
+- On `submission_incomplete` (exit 1), report each row with `ok` false and
+  its `detail`. Fix nothing on the owner's behalf without a plan they
+  said yes to.
+- `not_checked` lists what the command cannot judge (app privacy, the iPad
+  set, screenshot sizes on other platforms): ask the owner to look at each.
 
 ## Before an upload or a release
 

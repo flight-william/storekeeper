@@ -4,7 +4,8 @@ Exit codes are fixed and documented (README, "Exit codes"):
 
     0  ok
     1  a finding or a refusal: key absent, a path or a write refused, an API error,
-       a missing icon, a command run by with-key --json that failed
+       a missing icon, a submission not ready for review, a command run by
+       with-key --json that failed
     2  usage: a wrong command line or a setting that is not set
     3  the keychain is locked
     4  cannot tell: a tool gave no answer, no response from the API, or Apple may
@@ -27,6 +28,7 @@ EXIT_FOR = {
     "api_error": FINDING,
     "icon_missing": FINDING,
     "icon_placeholder": FINDING,
+    "submission_incomplete": FINDING,
     "command_failed": FINDING,
     "keychain_locked": LOCKED,
     "cannot_tell": CANNOT_TELL,
