@@ -68,6 +68,15 @@ class CopiedForward(Case):
             cli.main(["check-submission", APP, "--live"], api=FakeAPI(table))
         self.assertIn("look at before you submit: IOS 1.0 en-US APP_IPHONE_67", out.getvalue())
 
+    def test_files_without_a_checksum_are_never_called_the_same(self):
+        """Review 0.2.0-tail L3: a null checksum (an upload still processing) must not
+        let two sets match on file names alone."""
+        table = complete()
+        attrs(table, OLD_SHOTS)["sourceFileChecksum"] = None
+        attrs(table, NEW_SHOTS)["sourceFileChecksum"] = None
+        code, doc = check(table)
+        self.assertEqual(doc["result"]["look_at"], [])
+
     def test_a_changed_file_is_not_named(self):
         """The fixture's live version has a different checksum: nothing to say."""
         code, doc = check(complete())
@@ -91,6 +100,14 @@ class NewerBuild(Case):
         table["/v1/builds"]["data"].append(build("10"))  # "10" < "7" as text
         code, doc = check(table)
         self.assertEqual(len(doc["result"]["look_at"]), 1, doc["result"]["look_at"])
+
+    def test_build_numbers_that_do_not_parse_are_not_compared(self):
+        """Review 0.2.0-tail M2: "7b" is not older than every number."""
+        table = complete()
+        attrs(table, "/v1/appStoreVersions/v-ios/build")["version"] = "7b"
+        table["/v1/builds"]["data"].append(build("5"))
+        code, doc = check(table)
+        self.assertEqual(doc["result"]["look_at"], [])
 
     def test_a_newer_build_that_cannot_be_submitted_is_not_named(self):
         for newer in (build("8", "PROCESSING"), build("8", "FAILED"), build("8", expired=True)):

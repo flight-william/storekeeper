@@ -212,7 +212,7 @@ class Client:
         sleep: Callable[[float], None] = time.sleep,
         fences: Fences = DEFAULT_FENCES,
         masker: Masker | None = None,
-        clock: Callable[[], float] = time.monotonic,
+        clocks: tuple[Callable[[], float], ...] = (time.monotonic, time.time),
     ):
         if live and creds is None:
             raise ASCError(
@@ -224,9 +224,9 @@ class Client:
         self._raw_out = out
         self.masker = masker or Masker()
         self.sleep = sleep
-        self._clock = clock  # the token's age; the token's own iat is wall time
+        self._clocks = clocks  # the token's age is the larger of these clocks' (see _age)
         self._token: str | None = None
-        self._token_at = 0.0
+        self._token_at: tuple[float, ...] = ()
         self.last_included: list = []
         self.plan: list[dict] = []  # a dry run's requests, in order
 
@@ -240,7 +240,8 @@ class Client:
 
     def _bearer(self) -> str:
         assert self.creds is not None
-        age = self._clock() - self._token_at
+        # monotonic stops while a Mac sleeps; wall time can step back: trust the older
+        age = max((c() - at for c, at in zip(self._clocks, self._token_at)), default=0.0)
         if self._token is None or age > TOKEN_REFRESH_AFTER:
             c = self.creds
             try:
@@ -250,7 +251,7 @@ class Client:
                 if err.code != "keychain_locked" or not usable:
                     raise
                 return self._token  # the key was not read; the token still lives
-            self._token, self._token_at = token, self._clock()
+            self._token, self._token_at = token, tuple(c() for c in self._clocks)
         return self._token
 
     def _request(

@@ -13,7 +13,7 @@ listed in `look_at`, and a passing report names each one.
 
 from __future__ import annotations
 
-from .jsonapi import answer_id, attr
+from .jsonapi import answer_id, attr, version_label
 
 DESCRIPTION_MAX = 4000  # characters, Apple's limit; bytes over it are only named
 
@@ -28,12 +28,13 @@ def copied_forward(api, label: str, seen: dict, live: dict | None, sets_of) -> l
     `sets_of(api, localization)` gives [(display type, shots)]."""
     if not live or not seen:
         return []
-    live_label = f"{attr(live, 'platform')} {attr(live, 'versionString')}"
+    live_label = version_label(live)
     looks = []
     for lc in api.get_all(f"/v1/appStoreVersions/{answer_id(live)}/appStoreVersionLocalizations"):
         for display, shots in sets_of(api, lc):
             key = (attr(lc, "locale"), display)
-            if shots and seen.get(key) == fingerprint(shots):
+            known = all(attr(s, "sourceFileChecksum") for s in shots)  # null: still processing
+            if shots and known and seen.get(key) == fingerprint(shots):
                 looks.append(
                     f"{label} {key[0]} {display} screenshots are the same files as"
                     f" {live_label}'s (copied forward): confirm they are meant to stay"
@@ -57,6 +58,8 @@ def newer_build(api, app: str, v: dict, attached: dict | None) -> list[str]:
         "filter[preReleaseVersion.platform]": attr(v, "platform"),
     }
     mine = _number(attr(attached, "version"))
+    if not mine:
+        return []  # a build number that does not parse is not compared
     newer = [
         b for b in api.get_all("/v1/builds", query) or []
         if attr(b, "processingState") == "VALID" and attr(b, "expired") is not True
@@ -65,7 +68,7 @@ def newer_build(api, app: str, v: dict, attached: dict | None) -> list[str]:
     if not newer:
         return []
     top = max(newer, key=lambda b: _number(attr(b, "version")))
-    label = f"{attr(v, 'platform')} {attr(v, 'versionString')}"
+    label = version_label(v)
     return [
         f"{label}: build {attr(top, 'version')} (VALID) is newer than the attached build"
         f" {attr(attached, 'version')}: confirm {attr(attached, 'version')} is the one to submit"

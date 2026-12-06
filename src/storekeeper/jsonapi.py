@@ -51,6 +51,11 @@ def editable_app_info(infos: list[dict]) -> dict | None:
     return editable[0] if editable else None
 
 
+def version_label(v: dict) -> str:
+    """How every report names a version: "IOS 1.2"."""
+    return f"{attr(v, 'platform')} {attr(v, 'versionString')}"
+
+
 def version_state(v: dict):
     """The version's state: appVersionState when Apple sends it, else the
     deprecated appStoreState (the EDITABLE_STATES names are the same in both)."""

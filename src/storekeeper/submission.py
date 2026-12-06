@@ -32,6 +32,7 @@ from .jsonapi import (
     editable_versions,
     platform,
     released,
+    version_label,
     version_state,
 )
 from .output import Outcome, Parser, dry_run, failure, from_error, run, with_json
@@ -102,7 +103,7 @@ def row(check: str, ok: bool | None, detail: str) -> dict:
 
 
 def _named(v: dict) -> str:
-    return f"{attr(v, 'platform')} {attr(v, 'versionString')} {version_state(v)}"
+    return f"{version_label(v)} {version_state(v)}"
 
 
 def rows_for(
@@ -141,7 +142,7 @@ def _data(answer) -> dict:
 def version_rows(api, v: dict, update: bool, ctx: dict) -> list[dict]:
     """ctx: "app", "live" (the version on sale on this platform, or None) and
     "looks" (what to look at is appended there)."""
-    label = f"{attr(v, 'platform')} {attr(v, 'versionString')}"
+    label = version_label(v)
     vid = answer_id(v)
     rows = []
     build = attached_build(api, vid)

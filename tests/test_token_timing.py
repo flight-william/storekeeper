@@ -62,7 +62,11 @@ class LockedAtRenewal(unittest.TestCase):
     def client(self):
         clock = [0.0]
         creds = client_mod.Credentials("KEYID00001", "issuer", "/nowhere.keychain-db")
-        c = client_mod.Client(True, creds, out=lambda s: None, clock=lambda: clock[0])
+
+        def tick():
+            return clock[0]
+
+        c = client_mod.Client(True, creds, out=lambda s: None, clocks=(tick, tick))
         return c, clock
 
     def test_a_locked_keychain_at_renewal_keeps_the_token_while_it_lives(self):
@@ -92,6 +96,42 @@ class LockedAtRenewal(unittest.TestCase):
         with mock.patch.object(client_mod, "make_token", side_effect=["T1", "T2"]):
             c._bearer()
             clock[0] = client_mod.TOKEN_REFRESH_AFTER + 1
+            self.assertEqual(c._bearer(), "T2")
+
+
+class MacSleep(unittest.TestCase):
+    """Review 0.2.0-tail M1: on macOS time.monotonic is mach_absolute_time(), which
+    stops while the Mac sleeps, but the token's exp is wall time. A token's age is
+    the larger of the two clocks', so neither a sleep nor a wall step back makes
+    an old token look young."""
+
+    def client(self):
+        mono, wall = [0.0], [0.0]
+        creds = client_mod.Credentials("KEYID00001", "issuer", "/nowhere.keychain-db")
+        clocks = (lambda: mono[0], lambda: wall[0])
+        return client_mod.Client(True, creds, out=lambda s: None, clocks=clocks), mono, wall
+
+    def test_a_sleep_longer_than_the_renewal_age_renews_the_token(self):
+        c, mono, wall = self.client()
+        with mock.patch.object(client_mod, "make_token", side_effect=["T1", "T2"]):
+            c._bearer()
+            wall[0] = 30 * 60  # the lid closed for 30 minutes; monotonic did not move
+            self.assertEqual(c._bearer(), "T2")
+
+    def test_a_locked_keychain_after_a_long_sleep_does_not_hold_an_expired_token(self):
+        c, mono, wall = self.client()
+        locked = client_mod.ASCError("locked", code="keychain_locked", fix="unlock")
+        with mock.patch.object(client_mod, "make_token", side_effect=["T1", locked]):
+            c._bearer()
+            wall[0] = client_mod.TOKEN_LIFETIME + 1
+            with self.assertRaises(client_mod.ASCError):
+                c._bearer()
+
+    def test_a_wall_clock_step_back_still_renews_on_time(self):
+        c, mono, wall = self.client()
+        with mock.patch.object(client_mod, "make_token", side_effect=["T1", "T2"]):
+            c._bearer()
+            mono[0], wall[0] = client_mod.TOKEN_REFRESH_AFTER + 1, -3600
             self.assertEqual(c._bearer(), "T2")
 
 
