@@ -63,6 +63,13 @@ EDITABLE_NEW_ONLY = ("READY_FOR_REVIEW",)
 PLATFORMS = ("IOS", "MAC_OS", "TV_OS", "VISION_OS")
 
 
+def released(v: dict) -> bool:
+    """Was this version released? From appStoreState when Apple sends it: only
+    that field names pre-order, which is not a release; else appVersionState."""
+    state = attr(v, "appStoreState")
+    return (state if state is not None else attr(v, "appVersionState")) in RELEASED_STATES
+
+
 def editable_versions(versions: list[dict]) -> list[dict]:
     """Editable by either field: the two can disagree while a version is in a
     draft submission, and leaving one out would skip the version being checked."""

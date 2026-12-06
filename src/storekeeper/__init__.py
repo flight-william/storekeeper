@@ -18,16 +18,15 @@ from .client import (
     Client,
     Credentials,
     credentials_from_env,
-    env_report,
     env_status,
     make_token,
-    personal_env,
     sign_token,
 )
 from .errors import EXIT_FOR, ASCError
 from .jsonapi import EDITABLE_STATES, attr, editable_app_info, editable_versions, find_exact
 from .jwt import AUDIENCE, TOKEN_LIFETIME, der_to_raw, jwt_claims, jwt_header, raw_to_der
 from .key import pick_signer
+from .mask import env_report, personal_env
 
 __version__ = "0.1.0"
 

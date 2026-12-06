@@ -31,6 +31,7 @@ from __future__ import annotations
 
 import html
 import json
+import os
 import re
 import urllib.parse
 
@@ -111,3 +112,17 @@ class Masker:
         if isinstance(value, (list, tuple)):
             return [self.obj(v) for v in value]
         return value
+
+
+def personal_env(client, names: tuple[str, ...], env: dict | None = None) -> dict:
+    """name -> value (None when unset) for personal values read at run time; each
+    value is registered with the client so no output line can carry it."""
+    env = os.environ if env is None else env
+    values = {n: (env.get(n) or "").strip() or None for n in names}
+    client.keep_private(*values.values())
+    return values
+
+
+def env_report(values: dict) -> str:
+    """'NAME set, NAME unset': the only way a personal value is ever mentioned."""
+    return ", ".join(f"{k} {'set' if v else 'unset'}" for k, v in values.items())

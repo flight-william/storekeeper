@@ -208,8 +208,10 @@ class StateFields(Case):
         self.assertEqual(code, 0, doc)
 
     def test_after_a_pre_order_the_version_is_not_an_update(self):
+        """With both fields too: appVersionState has no pre-order value (review M1)."""
         table = complete()
         table[VERSIONS]["data"][1]["attributes"]["appStoreState"] = "PREORDER_READY_FOR_SALE"
+        table[VERSIONS]["data"][1]["attributes"]["appVersionState"] = "READY_FOR_DISTRIBUTION"
         for loc in table[f"{V}/appStoreVersionLocalizations"]["data"]:
             loc["attributes"]["whatsNew"] = ""
         code, doc = check(table)

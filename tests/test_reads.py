@@ -33,21 +33,22 @@ def dry(*argv) -> tuple[dict, str]:
     return json.loads(out.getvalue()), text.getvalue()
 
 
-def matches(path: str, reads: list[str]) -> bool:
+def matches(path: str, reads: list[str], query: dict | None = None) -> bool:
+    """The path fits a declared read, and every query name sent is named in it."""
     for read in reads:
         plain = re.sub(r"\{[^}]*\}", "{}", read)  # "{each version}" has spaces
         method, pattern = plain.split(" ")[0], plain.split(" ")[1].split("?")[0]
         regex = re.escape(pattern).replace(r"\{\}", "[A-Za-z0-9_-]+")
         if method == "GET" and re.fullmatch(regex, path):
-            return True
+            return all(f"{name}=" in read for name in (query or {}))
     return False
 
 
-def asked(command: str, table: dict) -> list[str]:
+def asked(command: str, table: dict) -> list[tuple[str, dict | None]]:
     api = FakeAPI(table)
     with contextlib.redirect_stdout(io.StringIO()), contextlib.redirect_stderr(io.StringIO()):
         cli.main([command, APP, "--live", "--json"], api=api)
-    return api.asked
+    return [(path, api.params.get(path)) for path in api.asked]
 
 
 class TheWholePlan(Case):
@@ -66,13 +67,21 @@ class TheWholePlan(Case):
 
     def test_the_declared_reads_cover_every_path_check_submission_reads(self):
         doc, _ = dry("check-submission", APP)
-        for path in asked("check-submission", fake.complete()):
-            self.assertTrue(matches(path, doc["result"]["reads"]), path)
+        for path, query in asked("check-submission", fake.complete()):
+            # the limit on manualPrices is paging, not a filter
+            named = {k: v for k, v in (query or {}).items() if k != "limit"}
+            self.assertTrue(matches(path, doc["result"]["reads"], named), path)
 
     def test_the_declared_reads_cover_every_path_status_reads(self):
         doc, _ = dry("status", APP)
-        for path in asked("status", status_tests.on_sale_with_update_in_review()):
-            self.assertTrue(matches(path, doc["result"]["reads"]), path)
+        for path, query in asked("status", status_tests.on_sale_with_update_in_review()):
+            self.assertTrue(matches(path, doc["result"]["reads"], query), (path, query))
+
+    def test_the_declared_read_names_every_filter_wait_build_sends(self):
+        doc, _ = dry("wait-build", APP, "--build", "2", "--version", "1.0", "--platform", "IOS")
+        self.assertTrue(
+            matches("/v1/builds", doc["result"]["reads"], doc["result"]["plan"][0]["query"])
+        )
 
 
 class NotCheckedInText(Case):

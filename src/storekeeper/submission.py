@@ -22,7 +22,6 @@ import sys
 from . import client as client_mod
 from .errors import ASCError
 from .jsonapi import (
-    RELEASED_STATES,
     answer_id,
     app_id,
     attached_build,
@@ -30,6 +29,7 @@ from .jsonapi import (
     editable_app_info,
     editable_versions,
     platform,
+    released,
     version_state,
 )
 from .output import Outcome, Parser, dry_run, failure, from_error, run, with_json
@@ -71,7 +71,7 @@ READS = (
     "GET /v1/appInfos/{editable app info}/primaryCategory",
     "GET /v1/appInfos/{editable app info}/appInfoLocalizations",
     "GET /v1/appInfos/{editable app info}/ageRatingDeclaration",
-    "GET /v1/apps/{app}",
+    "GET /v1/apps/{app}?fields[apps]=contentRightsDeclaration",
     "GET /v1/apps/{app}/appPriceSchedule",
     "GET /v1/appPriceSchedules/{price schedule}/manualPrices",
     "GET /v1/apps/{app}/appAvailabilityV2",
@@ -114,12 +114,8 @@ def rows_for(api, app: str, platform: str | None = None, version: str | None = N
         return [row("an editable version exists", False, f"versions: {named}")]
     rows = [row("an editable version exists", True, f"{len(versions)} to check")]
     for v in versions:
-        released = [
-            o for o in found
-            if attr(o, "platform") == attr(v, "platform")
-            and version_state(o) in RELEASED_STATES
-        ]  # fmt: skip
-        rows += version_rows(api, v, update=bool(released))
+        update = any(released(o) and attr(o, "platform") == attr(v, "platform") for o in found)
+        rows += version_rows(api, v, update=update)
     return rows + app_rows(api, app)
 
 
