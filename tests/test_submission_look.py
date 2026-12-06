@@ -3,7 +3,7 @@ things that are not wrong in themselves but often are (screenshots copied
 forward unchanged, a newer build than the attached one, a description over
 4000 bytes). They never change `ready`; they are listed in `look_at`.
 
-From MuWatch's first live run (2026-12-07): a locale's screenshots were the
+From the first live run against a real app (2026-12-07): a locale's screenshots were the
 previous version's set, copied forward, and passed; the attached build was not
 the newest.
 

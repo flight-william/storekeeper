@@ -28,7 +28,7 @@ from .jwt import AUDIENCE, TOKEN_LIFETIME, der_to_raw, jwt_claims, jwt_header, r
 from .key import pick_signer
 from .mask import env_report, personal_env
 
-__version__ = "0.1.0"
+__version__ = "0.2.0"
 
 __all__ = [
     "API_ROOT",
