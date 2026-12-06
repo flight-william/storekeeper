@@ -304,13 +304,14 @@ class OnlyJsonOnStdoutTests(unittest.TestCase):
                 "STOREKEEPER_KEYCHAIN": str(Path(tmp, "absent.keychain-db")),
                 "ASC_KEY_ID": "TESTKEY001",
             }
+            WAIT = ["wait-build", "1", "--build", "2", "--version", "1.0", "--platform", "IOS"]
             runs = [
                 ["--version"], ["key", "where"], ["key", "check"], ["key", "status"],
                 ["with-key", "--check"], ["check-icon", str(Path(tmp, "Missing.app"))],
                 ["api", "GET", "/v1/apps", "--query", "limit=1"],
                 ["api", "DELETE", "/v1/apps/1"], ["check-submission", "1"],
                 ["check-submission", "1", "--live"], ["status", "1"], ["status", "1", "--live"],
-                ["wait-build", "1", "--build", "2"], ["wait-build", "1", "--build", "2", "--live"],
+                WAIT, [*WAIT, "--live"],
                 ["nope"], ["key"],
             ]  # fmt: skip
             for argv in runs:

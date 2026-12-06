@@ -36,6 +36,17 @@ def failure(code: str, message: str, fix: str, result: dict | None = None, lines
     return Outcome(EXIT_FOR[code], result or {}, error, list(lines))
 
 
+def dry_run(what: str, result: dict, plan: list, reads, lines=()) -> Outcome:
+    """A read command's dry run: exit 4 (cannot_tell), never 0, since nothing was
+    read. `plan` is the first request; `reads` names every read a live run can
+    make (patterns: {app}, {each ...}), so the owner approves the whole plan."""
+    result.update(plan=plan, reads=list(reads))
+    text = ["a live run reads, where each applies:"] + [f"  {r}" for r in reads] + list(lines)
+    message = f"dry run: nothing read, so {what} cannot be told"
+    fix = "show the plan and its reads; with the owner's word, run it again with --live"
+    return failure("cannot_tell", message, fix, result, text)
+
+
 def from_error(err: ASCError, result: dict | None = None) -> Outcome:
     outcome = failure(err.code, str(err), err.fix, result)
     if err.status is not None:

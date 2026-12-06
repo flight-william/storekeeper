@@ -28,7 +28,8 @@ EDITABLE_STATES = (
 LIVE_STATES = ("READY_FOR_DISTRIBUTION", "READY_FOR_SALE", "PREORDER_READY_FOR_SALE")
 REPLACED = "REPLACED_WITH_NEW_VERSION"
 # A version in one of these states was released: the next one is an update.
-RELEASED_STATES = LIVE_STATES + (
+# Pre-order is on the store but was never downloaded: not a release.
+RELEASED_STATES = ("READY_FOR_DISTRIBUTION", "READY_FOR_SALE") + (
     REPLACED,
     "REMOVED_FROM_SALE",
     "DEVELOPER_REMOVED_FROM_SALE",
@@ -56,8 +57,35 @@ def version_state(v: dict):
     return attr(v, "appVersionState") or attr(v, "appStoreState")
 
 
+# appVersionState says READY_FOR_REVIEW while the version sits in a draft review
+# submission, not yet sent; its page can still be edited.
+EDITABLE_NEW_ONLY = ("READY_FOR_REVIEW",)
+PLATFORMS = ("IOS", "MAC_OS", "TV_OS", "VISION_OS")
+
+
 def editable_versions(versions: list[dict]) -> list[dict]:
-    return [v for v in versions if version_state(v) in EDITABLE_STATES]
+    """Editable by either field: the two can disagree while a version is in a
+    draft submission, and leaving one out would skip the version being checked."""
+    return [
+        v for v in versions
+        if attr(v, "appStoreState") in EDITABLE_STATES
+        or attr(v, "appVersionState") in EDITABLE_STATES + EDITABLE_NEW_ONLY
+    ]  # fmt: skip
+
+
+def build_summary(build: dict | None) -> dict | None:
+    """What a report shows of a build: its number, processing state, expiry."""
+    return {n: attr(build, n) for n in ("version", "processingState", "expired")} if build else None
+
+
+def platform(text: str) -> str:
+    """A platform from the command line (an argparse type): one of Apple's names."""
+    if text.upper() not in PLATFORMS:
+        raise ValueError(text)
+    return text.upper()
+
+
+platform.__name__ = "platform (" + ", ".join(PLATFORMS) + ")"
 
 
 def app_id(text: str) -> str:

@@ -10,7 +10,8 @@
     storekeeper api METHOD PATH [--query NAME=VALUE ...] [--body FILE|-] [--all]
                     [--private-env NAME ...] [--live]
 
-Every command takes --json: one JSON object on stdout, nothing else there.
+Every command takes --json: one JSON object on stdout, nothing else there;
+the text report goes to stderr.
 Exit codes: 0 ok, 1 finding or refusal, 2 usage, 3 keychain locked, 4 cannot tell.
 Nothing prompts or waits for input.
 """
@@ -25,7 +26,7 @@ from . import __version__, api, icon, key, status, submission, wait_build, withk
 from .output import Outcome, emit, failure, help_outcome
 
 COMMANDS = {"key": key.main, "with-key": withkey.main, "api": api.main}
-WAIT_INJECT = ("api", "sleep", "clock")
+READ_SEAMS = ("api", "sleep", "clock")  # test seams of the read commands
 USAGE = "\n\n".join(__doc__.split("\n\n")[1:3])
 
 
@@ -76,13 +77,13 @@ def _dispatch(argv: list, words: list, inject: dict) -> int:
     i = argv.index(words[0])
     command, rest = words[0], ["--json"] * ("--json" in argv[:i]) + argv[i + 1 :]
     if command == "check-icon":
-        return icon.main(rest, **{k: v for k, v in inject.items() if k not in WAIT_INJECT})
+        return icon.main(rest, **{k: v for k, v in inject.items() if k not in READ_SEAMS})
     if command == "check-submission":
         return submission.main(rest, api=inject.get("api"))
     if command == "status":
         return status.main(rest, api=inject.get("api"))
     if command == "wait-build":
-        return wait_build.main(rest, **{k: v for k, v in inject.items() if k in WAIT_INJECT})
+        return wait_build.main(rest, **{k: v for k, v in inject.items() if k in READ_SEAMS})
     if command not in COMMANDS:
         fix = "run `storekeeper --help`"
         return emit(command, failure("usage", f"unknown command {command!r}", fix), as_json)

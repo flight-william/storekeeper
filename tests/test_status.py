@@ -102,7 +102,7 @@ class WhereItStands(Case):
             "IOS review submission WAITING_FOR_REVIEW, submitted 2026-12-05T09:30:00Z", text
         )
 
-    def test_a_draft_is_shown_even_beside_a_newer_dated_one(self):
+    def test_a_draft_is_shown_even_beside_an_older_dated_one(self):
         """Review M1: a draft has no submittedDate; it must not be hidden."""
         for order in (1, -1):
             with self.subTest(order=order):
@@ -169,6 +169,14 @@ class WhereItStands(Case):
         self.assertEqual(code, 0, doc)
         self.assertIsNone(doc["result"]["versions"][1]["build"])
         self.assertIn("IOS 1.1  WAITING_FOR_REVIEW  no build", text)
+
+    def test_a_platform_typo_is_usage(self):
+        """Review L3."""
+        with contextlib.redirect_stdout(io.StringIO()), contextlib.redirect_stderr(io.StringIO()):
+            code = cli.main(
+                ["status", APP, "--platform", "MACOS", "--live", "--json"], api=FakeAPI({})
+            )
+        self.assertEqual(code, 2)
 
     def test_platform_narrows(self):
         table = on_sale_with_update_in_review()

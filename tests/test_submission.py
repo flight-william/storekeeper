@@ -188,6 +188,34 @@ class NotChecked(Case):
         self.assertIn("not checked, look at it before you submit: app privacy", out.getvalue())
 
 
+class StateFields(Case):
+    """Review M3 (a568ba1): Apple's appVersionState beside the deprecated appStoreState."""
+
+    def test_a_version_in_a_draft_submission_is_still_checked(self):
+        table = complete()
+        attrs_ = table[VERSIONS]["data"][0]["attributes"]
+        del attrs_["appStoreState"]  # only the new field says it is still editable
+        attrs_["appVersionState"] = "READY_FOR_REVIEW"
+        code, doc = check(table)
+        self.assertEqual(code, 0, doc)
+        self.assertIn("IOS 1.0 build attached and VALID", rows(doc))
+
+    def test_a_version_with_only_the_new_field_is_checked(self):
+        table = complete()
+        attrs_ = table[VERSIONS]["data"][0]["attributes"]
+        attrs_["appVersionState"] = attrs_.pop("appStoreState")
+        code, doc = check(table)
+        self.assertEqual(code, 0, doc)
+
+    def test_after_a_pre_order_the_version_is_not_an_update(self):
+        table = complete()
+        table[VERSIONS]["data"][1]["attributes"]["appStoreState"] = "PREORDER_READY_FOR_SALE"
+        for loc in table[f"{V}/appStoreVersionLocalizations"]["data"]:
+            loc["attributes"]["whatsNew"] = ""
+        code, doc = check(table)
+        self.assertEqual(code, 0, doc)  # no What's New needed on a first release
+
+
 class NoVersion(Case):
     def test_an_app_with_no_editable_version_is_not_ready(self):
         table = {VERSIONS: {"data": [version(state="READY_FOR_SALE")]}}

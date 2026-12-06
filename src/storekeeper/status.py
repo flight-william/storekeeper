@@ -17,25 +17,33 @@ import sys
 
 from . import client as client_mod
 from .errors import ASCError
-from .jsonapi import LIVE_STATES, REPLACED, answer_id, app_id, attached_build, attr, version_state
-from .output import Outcome, Parser, failure, from_error, run, with_json
+from .jsonapi import (
+    LIVE_STATES,
+    REPLACED,
+    answer_id,
+    app_id,
+    attached_build,
+    attr,
+    build_summary,
+    platform,
+    version_state,
+)
+from .output import Outcome, Parser, dry_run, from_error, run, with_json
 
+READS = (
+    "GET /v1/apps/{app}/appStoreVersions",
+    "GET /v1/appStoreVersions/{each current version}/build",
+    "GET /v1/reviewSubmissions?filter[app]={app}",
+)
 OPEN_NOTE = "(may cover in-app purchases only; the version's state is above)"
 
 
 def parser() -> Parser:
     p = Parser(prog="storekeeper status", description="Report where each version of an app stands.")
     p.add_argument("app", type=app_id, help="the app's App Store Connect id (digits)")
-    p.add_argument("--platform", type=str.upper, help="only this platform: IOS, MAC_OS, ...")
+    p.add_argument("--platform", type=platform, help="only this platform: IOS, MAC_OS, ...")
     p.add_argument("--live", action="store_true", help="read App Store Connect (default: dry run)")
     return with_json(p)
-
-
-def _build(api, vid: str) -> dict | None:
-    data = attached_build(api, vid)
-    if not data:
-        return None
-    return {n: attr(data, n) for n in ("version", "processingState", "expired")}
 
 
 def versions(api, app: str, platform: str | None) -> list[dict] | None:
@@ -52,7 +60,7 @@ def versions(api, app: str, platform: str | None) -> list[dict] | None:
             "version": attr(v, "versionString"),
             "state": version_state(v),
             "live": version_state(v) in LIVE_STATES,
-            "build": _build(api, answer_id(v)),
+            "build": build_summary(attached_build(api, answer_id(v))),
         }
         for v in current
     ]
@@ -95,10 +103,7 @@ def report(args, api) -> Outcome:
             api = client_mod.Client(args.live, creds, out=lambda s: print(s, file=sys.stderr))
         found = versions(api, args.app, args.platform)
         if found is None:
-            result["plan"] = api.plan
-            message = "dry run: nothing read, so where the app stands cannot be told"
-            fix = "show the plan; with the owner's word, run it again with --live"
-            return failure("cannot_tell", message, fix, result)
+            return dry_run("where the app stands", result, api.plan, READS)
         result["versions"] = found
         result["review_submissions"] = submissions(api, args.app, args.platform)
     except ASCError as err:

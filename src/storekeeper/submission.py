@@ -29,9 +29,10 @@ from .jsonapi import (
     attr,
     editable_app_info,
     editable_versions,
+    platform,
     version_state,
 )
-from .output import Outcome, Parser, failure, from_error, run, with_json
+from .output import Outcome, Parser, dry_run, failure, from_error, run, with_json
 
 # The screenshot set App Review requires, per platform: any one of these display
 # types. iPad (when the app runs on it) and other platforms: see NOT_CHECKED.
@@ -59,6 +60,23 @@ AGE_RATING_OPTIONAL = (
     "seventeenPlus",
     "gamblingAndContests",
 )
+READS = (
+    "GET /v1/apps/{app}/appStoreVersions",
+    "GET /v1/appStoreVersions/{each editable version}/build",
+    "GET /v1/appStoreVersions/{each editable version}/appStoreVersionLocalizations",
+    "GET /v1/appStoreVersionLocalizations/{each localization}/appScreenshotSets",
+    "GET /v1/appScreenshotSets/{each set}/appScreenshots",
+    "GET /v1/appStoreVersions/{each editable version}/appStoreReviewDetail",
+    "GET /v1/apps/{app}/appInfos",
+    "GET /v1/appInfos/{editable app info}/primaryCategory",
+    "GET /v1/appInfos/{editable app info}/appInfoLocalizations",
+    "GET /v1/appInfos/{editable app info}/ageRatingDeclaration",
+    "GET /v1/apps/{app}",
+    "GET /v1/apps/{app}/appPriceSchedule",
+    "GET /v1/appPriceSchedules/{price schedule}/manualPrices",
+    "GET /v1/apps/{app}/appAvailabilityV2",
+    "GET /v2/appAvailabilities/{availability}/territoryAvailabilities",
+)
 FIX = "fill what each row with ok false names in App Store Connect, then check again"
 
 
@@ -68,7 +86,7 @@ def parser() -> Parser:
         description="Report what an app's version still lacks before Submit for Review.",
     )
     p.add_argument("app", type=app_id, help="the app's App Store Connect id (digits)")
-    p.add_argument("--platform", type=str.upper, help="only this platform: IOS, MAC_OS, ...")
+    p.add_argument("--platform", type=platform, help="only this platform: IOS, MAC_OS, ...")
     p.add_argument("--version", help="only this version string, e.g. 1.2")
     p.add_argument("--live", action="store_true", help="read App Store Connect (default: dry run)")
     return with_json(p)
@@ -269,20 +287,16 @@ def check(args, api) -> Outcome:
         result["rows"] = rows_for(api, args.app, args.platform, args.version)
     except ASCError as err:
         return from_error(err, result)
-    if not args.live:
-        result["plan"] = api.plan
-        # Exit 4, never 0: 0 means ready, and nothing has been read.
-        message = "dry run: nothing read, so readiness cannot be told"
-        fix = "show the plan; with the owner's word, run it again with --live"
-        return failure("cannot_tell", message, fix, result)
+    unchecked = [f"not checked, look at it before you submit: {item}" for item in NOT_CHECKED]
+    if not args.live:  # exit 4, never 0: 0 means ready, and nothing has been read
+        return dry_run("readiness", result, api.plan, READS, unchecked)
     result["ready"] = all(r["ok"] is True for r in result["rows"])
     lines = [f"{'ok  ' if r['ok'] else 'NO  '}{r['check']}  {r['detail']}" for r in result["rows"]]
     if not result["ready"]:
         missing = [r["check"] for r in result["rows"] if r["ok"] is not True]
         message = f"app {args.app} is not ready for review: " + "; ".join(missing)
-        return failure("submission_incomplete", message, FIX, result, lines)
-    lines += [f"not checked, look at it before you submit: {item}" for item in NOT_CHECKED]
-    return Outcome(result=result, lines=lines)
+        return failure("submission_incomplete", message, FIX, result, lines + unchecked)
+    return Outcome(result=result, lines=lines + unchecked)
 
 
 def main(argv, api=None) -> int:

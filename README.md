@@ -318,6 +318,9 @@ storekeeper status 1234567890 --live --json    # read, then report
 storekeeper status 1234567890 --platform MAC_OS --live
 ```
 
+`--platform` takes Apple's names: `IOS`, `MAC_OS`, `TV_OS`, `VISION_OS`
+(check-submission and wait-build too); anything else is a usage error.
+
 Where each version of the app stands, read from Apple: one line per current
 version (every version but those replaced by a newer one) with its platform,
 version string, state, whether it is live on the store and the build attached
@@ -333,18 +336,24 @@ from memory or notes.
 ## wait-build
 
 ```sh
-storekeeper wait-build 1234567890 --build 29                         # dry run, exit 4
-storekeeper wait-build 1234567890 --build 29 --platform MAC_OS --live
-storekeeper wait-build 1234567890 --build 29 --timeout 3600 --every 60 --live
+storekeeper wait-build 1234567890 --build 29 --version 1.5 --platform MAC_OS          # dry run, exit 4
+storekeeper wait-build 1234567890 --build 29 --version 1.5 --platform MAC_OS --live
+storekeeper wait-build 1234567890 --build 29 --version 1.5 --platform IOS --timeout 3600 --every 60 --live
 ```
 
-After an upload: wait until Apple has processed the build. Read only. It reads
-the app's builds with that number every `--every` seconds (default 30) for at
-most `--timeout` seconds (default 1800); a build not listed yet, as just after
-an upload, is waited for. Exit 0: `VALID` and not expired. Exit 1
-(`build_not_valid`): `FAILED`, `INVALID` or expired. Exit 4 (`cannot_tell`): not
-processed in time, two builds with that number (narrow with `--platform`), or
-a dry run.
+After an upload: wait until Apple has processed the build. Read only. A build
+number can repeat across versions (trains) and platforms, so the build is named
+by all three: `--build`, `--version` and `--platform` are required, and an
+older build with the same number never answers for the new one. It reads every
+`--every` seconds (default 30, at least 5) for at most `--timeout` seconds
+(default 1800). A build not listed yet, as just after an upload, is waited for,
+and so is a read that got no response. One read can take a while (the client
+retries), so the wall time can pass `--timeout` by one read.
+
+Exit 0: `VALID` and not expired. Exit 1 (`build_not_valid`): `FAILED`, `INVALID`
+or expired. Exit 4: not processed in time (`cannot_tell`), still no response at
+the deadline (`no_response`), Apple listed two builds for one number, version
+and platform (`cannot_tell`), or a dry run.
 
 ## Agent skill
 
