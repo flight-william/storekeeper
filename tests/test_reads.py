@@ -92,10 +92,15 @@ class NotCheckedInText(Case):
 
 class Help(Case):
     def test_help_says_where_the_text_goes_with_json(self):
-        out = io.StringIO()
-        with contextlib.redirect_stdout(out):
-            cli.main(["--help"])
-        self.assertIn("the text report goes to stderr", out.getvalue())
+        """Also in each command's own --help, where a reader of --json looks."""
+        for argv in (["--help"], ["status", "--help"], ["check-submission", "--help"],
+                     ["wait-build", "--help"], ["api", "--help"]):  # fmt: skip
+            with self.subTest(argv=argv):
+                out = io.StringIO()
+                with contextlib.redirect_stdout(out), contextlib.redirect_stderr(out):
+                    with contextlib.suppress(SystemExit):  # --help exits after printing
+                        cli.main(argv)
+                self.assertIn("the text report goes to stderr", " ".join(out.getvalue().split()))
 
 
 if __name__ == "__main__":

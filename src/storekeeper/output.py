@@ -108,7 +108,9 @@ class Parser(argparse.ArgumentParser):
 
 def with_json(parser: argparse.ArgumentParser) -> argparse.ArgumentParser:
     parser.add_argument(
-        "--json", action="store_true", help="print one JSON object on stdout (schema 1)"
+        "--json",
+        action="store_true",
+        help="print one JSON object on stdout (schema 1); the text report goes to stderr",
     )
     return parser
 
