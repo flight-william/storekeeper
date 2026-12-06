@@ -309,7 +309,8 @@ class OnlyJsonOnStdoutTests(unittest.TestCase):
                 ["with-key", "--check"], ["check-icon", str(Path(tmp, "Missing.app"))],
                 ["api", "GET", "/v1/apps", "--query", "limit=1"],
                 ["api", "DELETE", "/v1/apps/1"], ["check-submission", "1"],
-                ["check-submission", "1", "--live"], ["nope"], ["key"],
+                ["check-submission", "1", "--live"], ["status", "1"], ["status", "1", "--live"],
+                ["nope"], ["key"],
             ]  # fmt: skip
             for argv in runs:
                 with self.subTest(argv=argv):

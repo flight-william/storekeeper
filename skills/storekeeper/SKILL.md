@@ -87,12 +87,22 @@ storekeeper api GET /v1/builds --query 'filter[app]=<app id>' --all --json
 storekeeper api PATCH /v1/appStoreVersionLocalizations/<id> --body body.json --json
 storekeeper with-key --json xcrun notarytool history --key @ASC_KEY@ \
   --key-id "$ASC_KEY_ID" --issuer "$ASC_ISSUER"
+storekeeper status <app id> --live --json                  # where each version stands
 storekeeper check-submission <app id> --live --json        # before Submit for Review
 storekeeper check-icon path/to/Example.app --json          # before every upload
 storekeeper check-icon --store-page https://apps.apple.com/app/id<id> --json   # after release
 ```
 
 Run `storekeeper <command> --help` for every option.
+
+## Where does the app stand?
+
+- Answer "is it in review?", "what is live?" or "which build is attached?"
+  from `storekeeper status <app id> --live --json`, never from memory, notes
+  or an earlier answer: a state changes without telling you. Dry run first
+  like any request (it exits 4); it only reads.
+- Report each `result.versions` entry's `state` and `build` as given, and the
+  latest `result.review_submissions` entry per platform.
 
 ## Before Submit for Review
 

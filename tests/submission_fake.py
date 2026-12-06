@@ -35,11 +35,13 @@ class FakeAPI:
     def __init__(self, table: dict):
         self.table = table
         self.asked: list[str] = []
+        self.params: dict = {}  # path -> the query it was last read with
         self.last_included: list = []
         self.plan: list = []
 
     def get(self, path, params=None, allow_404=False):
         self.asked.append(path)
+        self.params[path] = params
         if path in self.table:
             return copy.deepcopy(self.table[path])
         if allow_404:

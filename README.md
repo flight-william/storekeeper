@@ -146,6 +146,7 @@ exception's type and place only). The text report goes to stderr. stdout is ASCI
 | `check-icon --store-page URL` | `mode: "store_page"`, `url`, `share_image`, `placeholder` |
 | `api` | `live`, `plan` (list of `method`, `path`, `query`, `body`), and live: `response` |
 | `check-submission` | `live`, `app`, `ready` (`null` in a dry run), `rows` (list of `check`, `ok`, `detail`), `not_checked`, and in a dry run: `plan` (exit 4) |
+| `status` | `live`, `app`, `versions` (list of `platform`, `version`, `state`, `live`, `build`: `version`, `processingState`, `expired`, or `null`), `review_submissions` (list of `platform`, `state`, `submitted`), and in a dry run: `plan` (exit 4) |
 
 `stand_in` is true only when a test's fake `security` answered (see Tests).
 
@@ -308,6 +309,23 @@ iPad set depends on the device family; screenshot sizes on other platforms),
 and a passing report names each one: look at them in App Store Connect. Anything your app adds (in-app purchases, Game
 Center, a price you decided on) is yours to check on top.
 
+## status
+
+```sh
+storekeeper status 1234567890                  # dry run: the first read it would send, exit 4
+storekeeper status 1234567890 --live --json    # read, then report
+storekeeper status 1234567890 --platform MAC_OS --live
+```
+
+Where each version of the app stands, read from Apple: one line per current
+version (every version but those replaced by a newer one) with its platform,
+version string, state, whether it is live on the store and the build attached
+to it, then the latest review submission per platform. Read only. Exit 0
+whatever the states are: it reports, it does not judge (`check-submission`
+judges). A dry run exits 4 (`cannot_tell`). Ids are checked as for
+`check-submission`. Answer "is it in review?" or "what is live?" from this, not
+from memory or notes.
+
 ## Agent skill
 
 `skills/storekeeper/SKILL.md` teaches a coding agent to use Storekeeper safely.
@@ -328,8 +346,8 @@ Other agents read `AGENTS.md`, which points to the same file.
   terminal guards against accidents; it is not a boundary. Lock the keychain when
   no live work is planned.
 - One request per `api` call; multi-step workflows belong in your own code on
-  the library. `check-submission` is the one built-in multi-step command, and it
-  only reads.
+  the library. `check-submission` and `status` are the built-in multi-step
+  commands, and they only read.
 - Team API keys only.
 - The fences cover the release workflow above. Anything else needs `widen()`.
 - `check-icon --store-page` knows one placeholder image: no match means "not the

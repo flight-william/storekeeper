@@ -5,6 +5,7 @@
     storekeeper with-key --check | <command> [args...]     (@ASC_KEY@ = the key file)
     storekeeper check-icon <App.app> [--icon-name NAME] | --store-page URL
     storekeeper check-submission APP_ID [--platform P] [--version V] [--live]
+    storekeeper status APP_ID [--platform P] [--live]
     storekeeper api METHOD PATH [--query NAME=VALUE ...] [--body FILE|-] [--all]
                     [--private-env NAME ...] [--live]
 
@@ -19,7 +20,7 @@ import sys
 import traceback
 from pathlib import Path
 
-from . import __version__, api, icon, key, submission, withkey
+from . import __version__, api, icon, key, status, submission, withkey
 from .output import Outcome, emit, failure, help_outcome
 
 COMMANDS = {"key": key.main, "with-key": withkey.main, "api": api.main}
@@ -44,7 +45,8 @@ def _internal(err: Exception, command: str, as_json: bool) -> int:
 
 
 def main(argv=None, **inject) -> int:
-    """`inject` is for tests: check-icon's run_tool and fetch, check-submission's api."""
+    """`inject` is for tests: check-icon's run_tool and fetch; the api of
+    check-submission and status."""
     _utf8()
     argv = sys.argv[1:] if argv is None else list(argv)
     words = [a for a in argv if a != "--json"]
@@ -75,6 +77,8 @@ def _dispatch(argv: list, words: list, inject: dict) -> int:
         return icon.main(rest, **{k: v for k, v in inject.items() if k != "api"})
     if command == "check-submission":
         return submission.main(rest, api=inject.get("api"))
+    if command == "status":
+        return status.main(rest, api=inject.get("api"))
     if command not in COMMANDS:
         fix = "run `storekeeper --help`"
         return emit(command, failure("usage", f"unknown command {command!r}", fix), as_json)
