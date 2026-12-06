@@ -8,8 +8,8 @@
 class Storekeeper < Formula
   desc "Safety layer over Apple's App Store Connect API: Keychain key, dry run, write fences"
   homepage "https://github.com/flight-william/storekeeper"
-  url "https://github.com/flight-william/storekeeper/archive/refs/tags/v0.1.0.tar.gz"
-  sha256 "33a13a2c746518ccfee31d60000c6ac25dd642a00c79a05e251796a0b22c282f"
+  url "https://github.com/flight-william/storekeeper/archive/refs/tags/v0.2.0.tar.gz"
+  sha256 "d0b30dca3e5856f8d129f32d39a5137c4381e6d61a6c4c51e0964fdf8e202ecc"
   license "Apache-2.0"
   head "https://github.com/flight-william/storekeeper.git", branch: "main"
 
