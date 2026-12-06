@@ -46,7 +46,10 @@ from .mask import QUERY_SAFE, Masker
 API_HOST = "api.appstoreconnect.apple.com"
 API_ROOT = "https://" + API_HOST
 MAX_WAIT = 60  # seconds: a Retry-After above this is cut to it (nothing waits long)
-TOKEN_REFRESH_AFTER = 15 * 60
+# Renew well inside the keychain's idle lock (README: 900 s): each renewal reads
+# the key, and a renewal later than the lock finds the keychain locked
+# (tests/test_token_timing.py pins the relationship).
+TOKEN_REFRESH_AFTER = 10 * 60
 ENV_NAMES = ("ASC_KEY_ID", "ASC_ISSUER")
 RETRY_STATUSES = (429, 500, 502, 503, 504)  # GET, PATCH and upload PUT; POST and DELETE on 429 only
 UNSURE = "Apple may have saved it anyway: read the resource back before sending it again"

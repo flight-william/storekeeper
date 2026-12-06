@@ -345,7 +345,8 @@ After an upload: wait until Apple has processed the build. Read only. A build
 number can repeat across versions (trains) and platforms, so the build is named
 by all three: `--build`, `--version` and `--platform` are required, and an
 older build with the same number never answers for the new one. It reads every
-`--every` seconds (default 30, at least 5) for at most `--timeout` seconds
+`--every` seconds (default 30, from 5 to 180, so the key is read again before
+the keychain's idle lock) for at most `--timeout` seconds
 (default 1800). A build not listed yet, as just after an upload, is waited for,
 and so is a read that got no response. One read can take a while (the client
 retries), so the wall time can pass `--timeout` by one read.

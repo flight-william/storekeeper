@@ -4,7 +4,7 @@
                            [--timeout SECONDS] [--every SECONDS] [--live] [--json]
 
 Read only: it reads the app's build with that number, train (the version
-string, e.g. 1.5) and platform every --every seconds (default 30, at least 5)
+string, e.g. 1.5) and platform every --every seconds (default 30, 5 to 180)
 for at most --timeout seconds (default 1800). A number can repeat across trains
 and platforms; all three name one build, so an older build never answers for
 the new one. A build not listed yet (just uploaded) is waited for, and so is a
@@ -47,13 +47,18 @@ def _dotted(text: str) -> str:
 _dotted.__name__ = "digits and dots"
 
 
-def _at_least(low: int):
+# The longest pause between reads: with the token's renewal age it must stay
+# under the keychain's idle lock (tests/test_token_timing.py).
+EVERY_MAX = 180
+
+
+def _between(low: int, high: int | None = None):
     def check(text: str) -> int:
-        if not re.fullmatch(r"[0-9]+", text) or int(text) < low:
+        if not re.fullmatch(r"[0-9]+", text) or not low <= int(text) <= (high or int(text)):
             raise ValueError(text)
         return int(text)
 
-    check.__name__ = f"whole number of at least {low}"
+    check.__name__ = f"whole number from {low}" + (f" to {high}" if high else "")
     return check
 
 
@@ -63,8 +68,8 @@ def parser() -> Parser:
     p.add_argument("--build", type=_dotted, required=True, help="the build number, e.g. 29")
     p.add_argument("--version", type=_dotted, required=True, help="the train, e.g. 1.5")
     p.add_argument("--platform", type=platform, required=True, help="IOS, MAC_OS, TV_OS, VISION_OS")
-    p.add_argument("--timeout", type=_at_least(1), default=1800, help="give up after this many s")
-    p.add_argument("--every", type=_at_least(5), default=30, help="seconds between reads")
+    p.add_argument("--timeout", type=_between(1), default=1800, help="give up after this many s")
+    p.add_argument("--every", type=_between(5, EVERY_MAX), default=30, help="seconds between reads")
     p.add_argument("--live", action="store_true", help="read App Store Connect (default: dry run)")
     return with_json(p)
 
