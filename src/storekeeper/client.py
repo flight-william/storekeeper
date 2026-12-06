@@ -20,7 +20,7 @@ A dry run makes no network call and reads no key: each request is printed
 method, path (no query) and HTTP status only; an upload PUT logs Apple's host
 only (its URL is pre-signed). Writes are fenced by the lists in storekeeper.fences.
 Personal values (a review contact, a tester) are read from the environment at
-run time with personal_env(); every line the client prints has each of them
+run time with mask.personal_env(); every line the client prints has each of them
 replaced by <private>, as typed or URL-encoded.
 """
 
@@ -39,14 +39,20 @@ from . import key as asc_key
 from .errors import ASCError
 from .fences import API_PATH, DEFAULT_FENCES, Fences, shown
 from .jsonapi import describe_error
-from .jwt import b64url, jwt_claims, jwt_header
+from .jwt import TOKEN_LIFETIME, b64url, jwt_claims, jwt_header
 from .mask import PRIVATE as PRIVATE
 from .mask import QUERY_SAFE, Masker
 
 API_HOST = "api.appstoreconnect.apple.com"
 API_ROOT = "https://" + API_HOST
 MAX_WAIT = 60  # seconds: a Retry-After above this is cut to it (nothing waits long)
-TOKEN_REFRESH_AFTER = 15 * 60
+# Renew well inside the keychain's idle lock (README: 900 s): each renewal reads
+# the key, and a renewal later than the lock finds the keychain locked
+# (tests/test_token_timing.py pins the relationship).
+TOKEN_REFRESH_AFTER = 10 * 60
+# A renewal that finds the keychain locked keeps the current token while it has
+# at least this much life left (a caller pausing longer than foreseen).
+TOKEN_SPARE_LIFE = 60
 ENV_NAMES = ("ASC_KEY_ID", "ASC_ISSUER")
 RETRY_STATUSES = (429, 500, 502, 503, 504)  # GET, PATCH and upload PUT; POST and DELETE on 429 only
 UNSURE = "Apple may have saved it anyway: read the resource back before sending it again"
@@ -206,6 +212,7 @@ class Client:
         sleep: Callable[[float], None] = time.sleep,
         fences: Fences = DEFAULT_FENCES,
         masker: Masker | None = None,
+        clocks: tuple[Callable[[], float], ...] = (time.monotonic, time.time),
     ):
         if live and creds is None:
             raise ASCError(
@@ -217,8 +224,9 @@ class Client:
         self._raw_out = out
         self.masker = masker or Masker()
         self.sleep = sleep
+        self._clocks = clocks  # the token's age is the larger of these clocks' (see _age)
         self._token: str | None = None
-        self._token_at = 0.0
+        self._token_at: tuple[float, ...] = ()
         self.last_included: list = []
         self.plan: list[dict] = []  # a dry run's requests, in order
 
@@ -232,10 +240,18 @@ class Client:
 
     def _bearer(self) -> str:
         assert self.creds is not None
-        if self._token is None or time.time() - self._token_at > TOKEN_REFRESH_AFTER:
-            self._token_at = time.time()
+        # monotonic stops while a Mac sleeps; wall time can step back: trust the older
+        age = max((c() - at for c, at in zip(self._clocks, self._token_at)), default=0.0)
+        if self._token is None or age > TOKEN_REFRESH_AFTER:
             c = self.creds
-            self._token = make_token(c.key_id, c.issuer, c.keychain)
+            try:
+                token = make_token(c.key_id, c.issuer, c.keychain)
+            except ASCError as err:
+                usable = self._token is not None and age < TOKEN_LIFETIME - TOKEN_SPARE_LIFE
+                if err.code != "keychain_locked" or not usable:
+                    raise
+                return self._token  # the key was not read; the token still lives
+            self._token, self._token_at = token, tuple(c() for c in self._clocks)
         return self._token
 
     def _request(
@@ -376,17 +392,3 @@ class Client:
                 raise ASCError(
                     f"PUT {host} {label}: no response ({reason})", None, "no_response", fix
                 ) from None
-
-
-def personal_env(client: Client, names: tuple[str, ...], env: dict | None = None) -> dict:
-    """name -> value (None when unset) for personal values read at run time; each
-    value is registered with the client so no output line can carry it."""
-    env = os.environ if env is None else env
-    values = {n: (env.get(n) or "").strip() or None for n in names}
-    client.keep_private(*values.values())
-    return values
-
-
-def env_report(values: dict) -> str:
-    """'NAME set, NAME unset': the only way a personal value is ever mentioned."""
-    return ", ".join(f"{k} {'set' if v else 'unset'}" for k, v in values.items())

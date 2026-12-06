@@ -145,6 +145,9 @@ exception's type and place only). The text report goes to stderr. stdout is ASCI
 | `check-icon <App.app>` | `mode: "app"`, `app`, `assets_car`, `icon_name`, `icon_found` |
 | `check-icon --store-page URL` | `mode: "store_page"`, `url`, `share_image`, `placeholder` |
 | `api` | `live`, `plan` (list of `method`, `path`, `query`, `body`), and live: `response` |
+| `check-submission` | `live`, `app`, `ready` (`null` in a dry run), `rows` (list of `check`, `ok`, `detail`), `look_at`, `not_checked`, and in a dry run: `plan` and `reads` (exit 4) |
+| `wait-build` | `live`, `app`, `build` (`version`, `processingState`, `expired`, or `null` while not listed), and in a dry run: `plan` (exit 4) |
+| `status` | `live`, `app`, `versions` (list of `platform`, `version`, `state`, `live`, `build`: `version`, `processingState`, `expired`, or `null`), `review_submissions` (list of `platform`, `state`, `submitted`), and in a dry run: `plan` (exit 4) |
 
 `stand_in` is true only when a test's fake `security` answered (see Tests).
 
@@ -153,7 +156,7 @@ exception's type and place only). The text report goes to stderr. stdout is ASCI
 | Exit | Meaning | Error codes |
 |---|---|---|
 | 0 | ok | |
-| 1 | a finding or a refusal | `key_absent`, `key_invalid`, `path_refused`, `write_refused`, `api_error`, `icon_missing`, `icon_placeholder`, `command_failed` |
+| 1 | a finding or a refusal | `key_absent`, `key_invalid`, `path_refused`, `write_refused`, `api_error`, `icon_missing`, `icon_placeholder`, `submission_incomplete`, `build_not_valid`, `command_failed` |
 | 2 | usage, or a setting not set | `usage`, `env_missing` |
 | 3 | the keychain is locked | `keychain_locked` |
 | 4 | cannot tell: stop, do not retry blindly | `cannot_tell`, `no_signer`, `no_response`, `unsure`, `internal` |
@@ -272,6 +275,94 @@ fails when the page's share image is that placeholder (known by its SHA-256 and
 size). It fetches only https on `apps.apple.com` and `*.mzstatic.com`, redirects
 included.
 
+## check-submission
+
+```sh
+storekeeper check-submission 1234567890                  # dry run: the first read it would send, exit 4
+storekeeper check-submission 1234567890 --live --json    # read, then report
+storekeeper check-submission 1234567890 --platform IOS --version 1.2 --live
+```
+
+Before Submit for Review: is the app's version ready? Read only. It sends GETs
+and nothing else, and needs `--live` like every request. It reads each editable
+version of the app (`--platform` and `--version` narrow them) and reports one
+row per requirement:
+
+- per version: a build attached, `VALID` and not expired; encryption declared
+  on that build; a copyright; at least one localization; per localization,
+  description, keywords and support URL (and What's New when a version of that
+  platform was released before), and screenshots, every one delivered, with a
+  shot in an iPhone 6.9" or 6.5" set on iOS and in a desktop set on macOS (an
+  iPad-only app fails this row: the check does not read the device family); App Review contact
+  (and the demo account when one is required), notes within 4000 characters
+- per app: a primary category; a privacy policy URL in every app info
+  language; every age rating question answered; content rights declared; a
+  current price; available in at least one territory
+
+`look_at` lists what is not wrong in itself but often is, and never changes
+`ready`: a screenshot set whose files are the same as the live version's in
+that language (Apple copies them into a new version); a newer `VALID` build of
+the same version and platform than the one attached; a description over 4000
+bytes (Apple counts 4000 characters; Chinese or Japanese text passes 4000 bytes
+first). The listing row gives each text's length.
+
+Exit 0 when every row is ok. Exit 1 (`submission_incomplete`) when one is not:
+its `detail` says what is missing, and the message names every row that failed.
+A dry run exits 4 (`cannot_tell`), never 0: exit 0 means ready, and a dry run
+has read nothing. An id from the command line must be digits, and an id from
+Apple's answer goes into a path only as one plain segment (`path_refused`).
+A detail never shows a review contact or demo account, only which field is
+empty. `not_checked` lists what it cannot judge (app privacy has no API; the
+iPad set depends on the device family; screenshot sizes on other platforms),
+and a passing report names each one: look at them in App Store Connect. Anything your app adds (in-app purchases, Game
+Center, a price you decided on) is yours to check on top.
+
+## status
+
+```sh
+storekeeper status 1234567890                  # dry run: the first read it would send, exit 4
+storekeeper status 1234567890 --live --json    # read, then report
+storekeeper status 1234567890 --platform MAC_OS --live
+```
+
+`--platform` takes Apple's names: `IOS`, `MAC_OS`, `TV_OS`, `VISION_OS`
+(check-submission and wait-build too); anything else is a usage error.
+
+Where each version of the app stands, read from Apple: one line per current
+version (every version but those replaced by a newer one) with its platform,
+version string, state, whether it is live on the store and the build attached
+to it, then per platform every review submission still open (a draft shows as
+not submitted), or the newest finished one when none is open. A submission may
+cover in-app purchases only: the version's own state answers for the version.
+Read only. Exit 0
+whatever the states are: it reports, it does not judge (`check-submission`
+judges). A dry run exits 4 (`cannot_tell`). Ids are checked as for
+`check-submission`. Answer "is it in review?" or "what is live?" from this, not
+from memory or notes.
+
+## wait-build
+
+```sh
+storekeeper wait-build 1234567890 --build 29 --version 1.5 --platform MAC_OS          # dry run, exit 4
+storekeeper wait-build 1234567890 --build 29 --version 1.5 --platform MAC_OS --live
+storekeeper wait-build 1234567890 --build 29 --version 1.5 --platform IOS --timeout 3600 --every 60 --live
+```
+
+After an upload: wait until Apple has processed the build. Read only. A build
+number can repeat across versions (trains) and platforms, so the build is named
+by all three: `--build`, `--version` and `--platform` are required, and an
+older build with the same number never answers for the new one. It reads every
+`--every` seconds (default 30, from 5 to 180, so the key is read again before
+the keychain's idle lock) for at most `--timeout` seconds
+(default 1800). A build not listed yet, as just after an upload, is waited for,
+and so is a read that got no response. One read can take a while (the client
+retries), so the wall time can pass `--timeout` by one read.
+
+Exit 0: `VALID` and not expired. Exit 1 (`build_not_valid`): `FAILED`, `INVALID`
+or expired. Exit 4: not processed in time (`cannot_tell`), still no response at
+the deadline (`no_response`), Apple listed two builds for one number, version
+and platform (`cannot_tell`), or a dry run.
+
 ## Agent skill
 
 `skills/storekeeper/SKILL.md` teaches a coding agent to use Storekeeper safely.
@@ -292,7 +383,8 @@ Other agents read `AGENTS.md`, which points to the same file.
   terminal guards against accidents; it is not a boundary. Lock the keychain when
   no live work is planned.
 - One request per `api` call; multi-step workflows belong in your own code on
-  the library.
+  the library. `check-submission`, `status` and `wait-build` are the built-in
+  multi-step commands, and they only read.
 - Team API keys only.
 - The fences cover the release workflow above. Anything else needs `widen()`.
 - `check-icon --store-page` knows one placeholder image: no match means "not the
