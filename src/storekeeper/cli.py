@@ -6,6 +6,7 @@
     storekeeper check-icon <App.app> [--icon-name NAME] | --store-page URL
     storekeeper check-submission APP_ID [--platform P] [--version V] [--live]
     storekeeper status APP_ID [--platform P] [--live]
+    storekeeper wait-build APP_ID --build N [--platform P] [--timeout S] [--every S] [--live]
     storekeeper api METHOD PATH [--query NAME=VALUE ...] [--body FILE|-] [--all]
                     [--private-env NAME ...] [--live]
 
@@ -20,10 +21,11 @@ import sys
 import traceback
 from pathlib import Path
 
-from . import __version__, api, icon, key, status, submission, withkey
+from . import __version__, api, icon, key, status, submission, wait_build, withkey
 from .output import Outcome, emit, failure, help_outcome
 
 COMMANDS = {"key": key.main, "with-key": withkey.main, "api": api.main}
+WAIT_INJECT = ("api", "sleep", "clock")
 USAGE = "\n\n".join(__doc__.split("\n\n")[1:3])
 
 
@@ -46,7 +48,7 @@ def _internal(err: Exception, command: str, as_json: bool) -> int:
 
 def main(argv=None, **inject) -> int:
     """`inject` is for tests: check-icon's run_tool and fetch; the api of
-    check-submission and status."""
+    check-submission, status and wait-build; wait-build's sleep and clock."""
     _utf8()
     argv = sys.argv[1:] if argv is None else list(argv)
     words = [a for a in argv if a != "--json"]
@@ -74,11 +76,13 @@ def _dispatch(argv: list, words: list, inject: dict) -> int:
     i = argv.index(words[0])
     command, rest = words[0], ["--json"] * ("--json" in argv[:i]) + argv[i + 1 :]
     if command == "check-icon":
-        return icon.main(rest, **{k: v for k, v in inject.items() if k != "api"})
+        return icon.main(rest, **{k: v for k, v in inject.items() if k not in WAIT_INJECT})
     if command == "check-submission":
         return submission.main(rest, api=inject.get("api"))
     if command == "status":
         return status.main(rest, api=inject.get("api"))
+    if command == "wait-build":
+        return wait_build.main(rest, **{k: v for k, v in inject.items() if k in WAIT_INJECT})
     if command not in COMMANDS:
         fix = "run `storekeeper --help`"
         return emit(command, failure("usage", f"unknown command {command!r}", fix), as_json)

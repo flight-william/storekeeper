@@ -146,6 +146,7 @@ exception's type and place only). The text report goes to stderr. stdout is ASCI
 | `check-icon --store-page URL` | `mode: "store_page"`, `url`, `share_image`, `placeholder` |
 | `api` | `live`, `plan` (list of `method`, `path`, `query`, `body`), and live: `response` |
 | `check-submission` | `live`, `app`, `ready` (`null` in a dry run), `rows` (list of `check`, `ok`, `detail`), `not_checked`, and in a dry run: `plan` (exit 4) |
+| `wait-build` | `live`, `app`, `build` (`version`, `processingState`, `expired`, or `null` while not listed), and in a dry run: `plan` (exit 4) |
 | `status` | `live`, `app`, `versions` (list of `platform`, `version`, `state`, `live`, `build`: `version`, `processingState`, `expired`, or `null`), `review_submissions` (list of `platform`, `state`, `submitted`), and in a dry run: `plan` (exit 4) |
 
 `stand_in` is true only when a test's fake `security` answered (see Tests).
@@ -155,7 +156,7 @@ exception's type and place only). The text report goes to stderr. stdout is ASCI
 | Exit | Meaning | Error codes |
 |---|---|---|
 | 0 | ok | |
-| 1 | a finding or a refusal | `key_absent`, `key_invalid`, `path_refused`, `write_refused`, `api_error`, `icon_missing`, `icon_placeholder`, `submission_incomplete`, `command_failed` |
+| 1 | a finding or a refusal | `key_absent`, `key_invalid`, `path_refused`, `write_refused`, `api_error`, `icon_missing`, `icon_placeholder`, `submission_incomplete`, `build_not_valid`, `command_failed` |
 | 2 | usage, or a setting not set | `usage`, `env_missing` |
 | 3 | the keychain is locked | `keychain_locked` |
 | 4 | cannot tell: stop, do not retry blindly | `cannot_tell`, `no_signer`, `no_response`, `unsure`, `internal` |
@@ -320,11 +321,30 @@ storekeeper status 1234567890 --platform MAC_OS --live
 Where each version of the app stands, read from Apple: one line per current
 version (every version but those replaced by a newer one) with its platform,
 version string, state, whether it is live on the store and the build attached
-to it, then the latest review submission per platform. Read only. Exit 0
+to it, then per platform every review submission still open (a draft shows as
+not submitted), or the newest finished one when none is open. A submission may
+cover in-app purchases only: the version's own state answers for the version.
+Read only. Exit 0
 whatever the states are: it reports, it does not judge (`check-submission`
 judges). A dry run exits 4 (`cannot_tell`). Ids are checked as for
 `check-submission`. Answer "is it in review?" or "what is live?" from this, not
 from memory or notes.
+
+## wait-build
+
+```sh
+storekeeper wait-build 1234567890 --build 29                         # dry run, exit 4
+storekeeper wait-build 1234567890 --build 29 --platform MAC_OS --live
+storekeeper wait-build 1234567890 --build 29 --timeout 3600 --every 60 --live
+```
+
+After an upload: wait until Apple has processed the build. Read only. It reads
+the app's builds with that number every `--every` seconds (default 30) for at
+most `--timeout` seconds (default 1800); a build not listed yet, as just after
+an upload, is waited for. Exit 0: `VALID` and not expired. Exit 1
+(`build_not_valid`): `FAILED`, `INVALID` or expired. Exit 4 (`cannot_tell`): not
+processed in time, two builds with that number (narrow with `--platform`), or
+a dry run.
 
 ## Agent skill
 
@@ -346,8 +366,8 @@ Other agents read `AGENTS.md`, which points to the same file.
   terminal guards against accidents; it is not a boundary. Lock the keychain when
   no live work is planned.
 - One request per `api` call; multi-step workflows belong in your own code on
-  the library. `check-submission` and `status` are the built-in multi-step
-  commands, and they only read.
+  the library. `check-submission`, `status` and `wait-build` are the built-in
+  multi-step commands, and they only read.
 - Team API keys only.
 - The fences cover the release workflow above. Anything else needs `widen()`.
 - `check-icon --store-page` knows one placeholder image: no match means "not the

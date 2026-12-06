@@ -102,6 +102,59 @@ class WhereItStands(Case):
             "IOS review submission WAITING_FOR_REVIEW, submitted 2026-12-05T09:30:00Z", text
         )
 
+    def test_a_draft_is_shown_even_beside_a_newer_dated_one(self):
+        """Review M1: a draft has no submittedDate; it must not be hidden."""
+        for order in (1, -1):
+            with self.subTest(order=order):
+                table = on_sale_with_update_in_review()
+                table[SUBMISSIONS]["data"] = [
+                    submission("rs-1", "IOS", "COMPLETE", "2026-12-05T09:30:00Z"),
+                    submission("rs-2", "IOS", "READY_FOR_REVIEW", None),
+                ][::order]
+                code, doc, text = status(table)
+                self.assertEqual(
+                    doc["result"]["review_submissions"],
+                    [{"platform": "IOS", "state": "READY_FOR_REVIEW", "submitted": None}],
+                )
+                self.assertIn("IOS review submission READY_FOR_REVIEW, not submitted", text)
+
+    def test_with_none_open_the_newest_complete_one_in_any_order(self):
+        for order in (1, -1):
+            with self.subTest(order=order):
+                table = on_sale_with_update_in_review()
+                table[SUBMISSIONS]["data"] = [
+                    submission("rs-2", "IOS", "COMPLETE", "2026-12-05T09:30:00Z"),
+                    submission("rs-1", "IOS", "COMPLETE", "2026-11-01T10:00:00Z"),
+                ][::order]
+                code, doc, text = status(table)
+                self.assertEqual(
+                    [s["submitted"] for s in doc["result"]["review_submissions"]],
+                    ["2026-12-05T09:30:00Z"],
+                )
+
+    def test_a_submission_line_does_not_claim_the_version_is_in_review(self):
+        """Review L6: a submission may hold in-app purchases only."""
+        code, doc, text = status(on_sale_with_update_in_review())
+        self.assertIn("(may cover in-app purchases only; the version's state is above)", text)
+
+    def test_the_newer_state_field_wins_when_apple_sends_it(self):
+        """Review M2: appVersionState replaces the deprecated appStoreState."""
+        table = on_sale_with_update_in_review()
+        for v, new in zip(table[VERSIONS]["data"], ("REPLACED_WITH_NEW_VERSION",
+                          "READY_FOR_DISTRIBUTION", "WAITING_FOR_REVIEW")):  # fmt: skip
+            v["attributes"]["appVersionState"] = new
+        table[VERSIONS]["data"][0]["attributes"]["appStoreState"] = "READY_FOR_SALE"
+        code, doc, text = status(table)
+        found = [(v["version"], v["state"], v["live"]) for v in doc["result"]["versions"]]
+        self.assertEqual(found, [("1.0", "READY_FOR_DISTRIBUTION", True),
+                                 ("1.1", "WAITING_FOR_REVIEW", False)])  # fmt: skip
+
+    def test_a_preorder_ready_for_sale_is_live(self):
+        table = on_sale_with_update_in_review()
+        table[VERSIONS]["data"][1]["attributes"]["appStoreState"] = "PREORDER_READY_FOR_SALE"
+        code, doc, text = status(table)
+        self.assertTrue(doc["result"]["versions"][0]["live"])
+
     def test_review_submissions_are_read_for_this_app_only(self):
         api = FakeAPI(on_sale_with_update_in_review())
         with contextlib.redirect_stdout(io.StringIO()), contextlib.redirect_stderr(io.StringIO()):

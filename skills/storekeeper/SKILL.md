@@ -42,7 +42,7 @@ report goes to stderr.
    | Exit | Meaning |
    |---|---|
    | 0 | ok |
-   | 1 | finding or refusal (`write_refused`, `api_error`, `key_absent`, `icon_missing`, `submission_incomplete`, ...) |
+   | 1 | finding or refusal (`write_refused`, `api_error`, `key_absent`, `icon_missing`, `submission_incomplete`, `build_not_valid`, ...) |
    | 2 | usage or a missing setting |
    | 3 | keychain locked |
    | 4 | cannot tell |
@@ -88,6 +88,7 @@ storekeeper api PATCH /v1/appStoreVersionLocalizations/<id> --body body.json --j
 storekeeper with-key --json xcrun notarytool history --key @ASC_KEY@ \
   --key-id "$ASC_KEY_ID" --issuer "$ASC_ISSUER"
 storekeeper status <app id> --live --json                  # where each version stands
+storekeeper wait-build <app id> --build <n> --live --json  # after an upload
 storekeeper check-submission <app id> --live --json        # before Submit for Review
 storekeeper check-icon path/to/Example.app --json          # before every upload
 storekeeper check-icon --store-page https://apps.apple.com/app/id<id> --json   # after release
@@ -101,8 +102,12 @@ Run `storekeeper <command> --help` for every option.
   from `storekeeper status <app id> --live --json`, never from memory, notes
   or an earlier answer: a state changes without telling you. Dry run first
   like any request (it exits 4); it only reads.
-- Report each `result.versions` entry's `state` and `build` as given, and the
-  latest `result.review_submissions` entry per platform.
+- Report each `result.versions` entry's `state` and `build` as given. A
+  `result.review_submissions` entry may cover in-app purchases only; the
+  version's own `state` answers whether the version is in review.
+- After an upload, `storekeeper wait-build <app id> --build <n> --live --json`
+  waits for processing instead of a polling loop. Exit 4 after `--timeout`
+  means "not yet", not "failed": say so and run it again later.
 
 ## Before Submit for Review
 

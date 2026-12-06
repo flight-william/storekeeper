@@ -17,13 +17,20 @@ says only whether one is set.
 
 from __future__ import annotations
 
-import re
 import sys
 
 from . import client as client_mod
 from .errors import ASCError
-from .fences import ID, shown
-from .jsonapi import attr, editable_app_info, editable_versions
+from .jsonapi import (
+    RELEASED_STATES,
+    answer_id,
+    app_id,
+    attached_build,
+    attr,
+    editable_app_info,
+    editable_versions,
+    version_state,
+)
 from .output import Outcome, Parser, failure, from_error, run, with_json
 
 # The screenshot set App Review requires, per platform: any one of these display
@@ -37,15 +44,6 @@ NOT_CHECKED = [
 ]
 REVIEW_NOTES_MAX = 4000  # App Store Connect's limit on the review notes
 LISTING_FIELDS = ("description", "keywords", "supportUrl")
-# A version in one of these states was released: the next one is an update, and
-# an update needs What's New in every localization.
-RELEASED_STATES = (
-    "READY_FOR_SALE",
-    "READY_FOR_DISTRIBUTION",
-    "REPLACED_WITH_NEW_VERSION",
-    "REMOVED_FROM_SALE",
-    "DEVELOPER_REMOVED_FROM_SALE",
-)
 CONTACT_FIELDS = ("contactFirstName", "contactLastName", "contactPhone", "contactEmail")
 DEMO_FIELDS = ("demoAccountName", "demoAccountPassword")
 # Age rating answers that may stay null: Made for Kids, the rating overrides, an
@@ -69,30 +67,11 @@ def parser() -> Parser:
         prog="storekeeper check-submission",
         description="Report what an app's version still lacks before Submit for Review.",
     )
-    p.add_argument("app", type=_app_id, help="the app's App Store Connect id (digits)")
+    p.add_argument("app", type=app_id, help="the app's App Store Connect id (digits)")
     p.add_argument("--platform", type=str.upper, help="only this platform: IOS, MAC_OS, ...")
     p.add_argument("--version", help="only this version string, e.g. 1.2")
     p.add_argument("--live", action="store_true", help="read App Store Connect (default: dry run)")
     return with_json(p)
-
-
-def _app_id(text: str) -> str:
-    if not re.fullmatch(r"[0-9]+", text):
-        raise ValueError(text)
-    return text
-
-
-_app_id.__name__ = "app id (digits)"  # argparse names the type in its message
-
-
-def _id(item: dict) -> str:
-    """An id from Apple's answer, before it goes into a path: one plain segment."""
-    value = item.get("id")
-    if not isinstance(value, str) or not ID.fullmatch(value):
-        fix = "the answer held an id that is not one path segment; nothing more was sent"
-        message = f"id {shown(value)} is not an App Store Connect id"
-        raise ASCError(message, code="path_refused", fix=fix)
-    return value
 
 
 def row(check: str, ok: bool | None, detail: str) -> dict:
@@ -100,7 +79,7 @@ def row(check: str, ok: bool | None, detail: str) -> dict:
 
 
 def _named(v: dict) -> str:
-    return f"{attr(v, 'platform')} {attr(v, 'versionString')} {attr(v, 'appStoreState')}"
+    return f"{attr(v, 'platform')} {attr(v, 'versionString')} {version_state(v)}"
 
 
 def rows_for(api, app: str, platform: str | None = None, version: str | None = None) -> list[dict]:
@@ -120,7 +99,7 @@ def rows_for(api, app: str, platform: str | None = None, version: str | None = N
         released = [
             o for o in found
             if attr(o, "platform") == attr(v, "platform")
-            and attr(o, "appStoreState") in RELEASED_STATES
+            and version_state(o) in RELEASED_STATES
         ]  # fmt: skip
         rows += version_rows(api, v, update=bool(released))
     return rows + app_rows(api, app)
@@ -136,9 +115,9 @@ def _data(answer) -> dict:
 
 def version_rows(api, v: dict, update: bool) -> list[dict]:
     label = f"{attr(v, 'platform')} {attr(v, 'versionString')}"
-    vid = _id(v)
+    vid = answer_id(v)
     rows = []
-    build = _data(api.get(f"/v1/appStoreVersions/{vid}/build", allow_404=True))
+    build = attached_build(api, vid)
     state = attr(build, "processingState") if build else None
     expired = bool(build) and attr(build, "expired") is True  # App Review takes no expired build
     detail = f"build {attr(build, 'version')} {state}" if build else "no build attached"
@@ -170,8 +149,8 @@ def localization_rows(api, label: str, lc: dict, update: bool, platform) -> list
     blank = _blank(lc.get("attributes") or {}, fields)
     rows = [row(f"{name} listing text", not blank, "missing " + ", ".join(blank) if blank else "")]
     shots, filled = [], set()  # filled: display types whose set holds a shot
-    for st in api.get_all(f"/v1/appStoreVersionLocalizations/{_id(lc)}/appScreenshotSets"):
-        in_set = api.get_all(f"/v1/appScreenshotSets/{_id(st)}/appScreenshots")
+    for st in api.get_all(f"/v1/appStoreVersionLocalizations/{answer_id(lc)}/appScreenshotSets"):
+        in_set = api.get_all(f"/v1/appScreenshotSets/{answer_id(st)}/appScreenshots")
         if in_set:
             filled.add(attr(st, "screenshotDisplayType"))
         shots += in_set
@@ -211,10 +190,10 @@ def app_rows(api, app: str) -> list[dict]:
         rows.append(row(PRIVACY_URL, False, "no app info"))
         rows.append(row("age rating answered", False, "no app info"))
     else:
-        category = _data(api.get(f"/v1/appInfos/{_id(info)}/primaryCategory", allow_404=True))
+        category = _data(api.get(f"/v1/appInfos/{answer_id(info)}/primaryCategory", allow_404=True))
         rows.append(row("primary category set", bool(category), category.get("id") or "none"))
-        rows.append(privacy_url_row(api, _id(info)))
-        rows.append(age_rating_row(api, _id(info)))
+        rows.append(privacy_url_row(api, answer_id(info)))
+        rows.append(age_rating_row(api, answer_id(info)))
     record = _data(api.get(f"/v1/apps/{app}", {"fields[apps]": "contentRightsDeclaration"}))
     rights = attr(record, "contentRightsDeclaration")
     rows.append(row("content rights declared", rights is not None, str(rights)))
@@ -244,7 +223,9 @@ def price_row(api, app: str) -> dict:
     schedule = _data(api.get(f"/v1/apps/{app}/appPriceSchedule", allow_404=True))
     if not schedule:
         return row(name, False, "none")
-    prices = api.get_all(f"/v1/appPriceSchedules/{_id(schedule)}/manualPrices", {"limit": "200"})
+    prices = api.get_all(
+        f"/v1/appPriceSchedules/{answer_id(schedule)}/manualPrices", {"limit": "200"}
+    )
     current = [p for p in prices if attr(p, "endDate") is None]
     return row(name, bool(current), "current price set" if current else "no current price")
 
@@ -265,7 +246,7 @@ def territory_row(api, app: str) -> dict:
     if not avail:
         return row(name, False, "no availability set")
     found = api.get_all(
-        f"/v2/appAvailabilities/{_id(avail)}/territoryAvailabilities",
+        f"/v2/appAvailabilities/{answer_id(avail)}/territoryAvailabilities",
         {"limit": "200"},
     )
     on = [t for t in found if attr(t, "available")]

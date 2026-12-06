@@ -17,25 +17,22 @@ import sys
 
 from . import client as client_mod
 from .errors import ASCError
-from .jsonapi import attr
+from .jsonapi import LIVE_STATES, REPLACED, answer_id, app_id, attached_build, attr, version_state
 from .output import Outcome, Parser, failure, from_error, run, with_json
-from .submission import _app_id, _id
 
-# A version in one of these states is the one customers download.
-LIVE_STATES = ("READY_FOR_SALE", "READY_FOR_DISTRIBUTION")
-REPLACED = "REPLACED_WITH_NEW_VERSION"
+OPEN_NOTE = "(may cover in-app purchases only; the version's state is above)"
 
 
 def parser() -> Parser:
     p = Parser(prog="storekeeper status", description="Report where each version of an app stands.")
-    p.add_argument("app", type=_app_id, help="the app's App Store Connect id (digits)")
+    p.add_argument("app", type=app_id, help="the app's App Store Connect id (digits)")
     p.add_argument("--platform", type=str.upper, help="only this platform: IOS, MAC_OS, ...")
     p.add_argument("--live", action="store_true", help="read App Store Connect (default: dry run)")
     return with_json(p)
 
 
 def _build(api, vid: str) -> dict | None:
-    data = (api.get(f"/v1/appStoreVersions/{vid}/build", allow_404=True) or {}).get("data")
+    data = attached_build(api, vid)
     if not data:
         return None
     return {n: attr(data, n) for n in ("version", "processingState", "expired")}
@@ -47,28 +44,38 @@ def versions(api, app: str, platform: str | None) -> list[dict] | None:
         return None
     current = [
         v for v in found
-        if attr(v, "appStoreState") != REPLACED and platform in (None, attr(v, "platform"))
+        if version_state(v) != REPLACED and platform in (None, attr(v, "platform"))
     ]  # fmt: skip
     return [
         {
             "platform": attr(v, "platform"),
             "version": attr(v, "versionString"),
-            "state": attr(v, "appStoreState"),
-            "live": attr(v, "appStoreState") in LIVE_STATES,
-            "build": _build(api, _id(v)),
+            "state": version_state(v),
+            "live": version_state(v) in LIVE_STATES,
+            "build": _build(api, answer_id(v)),
         }
         for v in current
     ]
 
 
 def submissions(api, app: str, platform: str | None) -> list[dict]:
+    """Per platform: every submission not COMPLETE (a draft has no submittedDate);
+    only when none is open, the newest COMPLETE one."""
     found = api.get_all("/v1/reviewSubmissions", {"filter[app]": app}) or []
-    latest: dict = {}
+    by_platform: dict = {}
     for s in found:
-        p, when = attr(s, "platform"), attr(s, "submittedDate") or ""
-        if platform in (None, p) and when >= (latest.get(p, {}).get("submitted") or ""):
-            latest[p] = {"platform": p, "state": attr(s, "state"), "submitted": when or None}
-    return [latest[p] for p in sorted(latest, key=str)]
+        if platform in (None, attr(s, "platform")):
+            by_platform.setdefault(attr(s, "platform"), []).append(s)
+    shown = []
+    for p in sorted(by_platform, key=str):
+        group = by_platform[p]
+        open_ = [s for s in group if attr(s, "state") != "COMPLETE"]
+        newest = max(group, key=lambda s: attr(s, "submittedDate") or "")
+        for s in open_ or [newest]:
+            shown.append(
+                {"platform": p, "state": attr(s, "state"), "submitted": attr(s, "submittedDate")}
+            )
+    return shown
 
 
 def _line(v: dict) -> str:
@@ -98,7 +105,9 @@ def report(args, api) -> Outcome:
         return from_error(err, result)
     lines = [_line(v) for v in found] or [f"app {args.app}: no current version"]
     lines += [
-        f"{s['platform']} review submission {s['state']}, submitted {s['submitted']}"
+        f"{s['platform']} review submission {s['state']}, "
+        + (f"submitted {s['submitted']}" if s["submitted"] else "not submitted")
+        + f" {OPEN_NOTE}"
         for s in result["review_submissions"]
     ]
     return Outcome(result=result, lines=lines)

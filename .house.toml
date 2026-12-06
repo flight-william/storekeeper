@@ -20,6 +20,7 @@ push = [
     ["python3", "-I", "tests/test_submission.py"],
     ["python3", "-I", "tests/test_submission_gaps.py"],
     ["python3", "-I", "tests/test_status.py"],
+    ["python3", "-I", "tests/test_wait_build.py"],
     ["python3", "-I", "tests/test_cli.py"],
     ["python3", "-I", "tests/test_hardening_requests.py"],
     ["python3", "-I", "tests/test_hardening_output.py"],

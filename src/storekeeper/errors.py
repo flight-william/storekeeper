@@ -4,7 +4,8 @@ Exit codes are fixed and documented (README, "Exit codes"):
 
     0  ok
     1  a finding or a refusal: key absent, a path or a write refused, an API error,
-       a missing icon, a submission not ready for review, a command run by
+       a missing icon, a submission not ready for review, a build
+       that failed processing or expired, a command run by
        with-key --json that failed
     2  usage: a wrong command line or a setting that is not set
     3  the keychain is locked
@@ -29,6 +30,7 @@ EXIT_FOR = {
     "icon_missing": FINDING,
     "icon_placeholder": FINDING,
     "submission_incomplete": FINDING,
+    "build_not_valid": FINDING,
     "command_failed": FINDING,
     "keychain_locked": LOCKED,
     "cannot_tell": CANNOT_TELL,
