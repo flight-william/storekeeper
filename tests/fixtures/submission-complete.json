@@ -69,7 +69,9 @@
           "assetDeliveryState": {
             "state": "COMPLETE",
             "errors": []
-          }
+          },
+          "fileName": "home.png",
+          "sourceFileChecksum": "c0ffee01"
         }
       }
     ]
@@ -209,6 +211,61 @@
         "attributes": {
           "startDate": "2026-01-01",
           "endDate": null
+        }
+      }
+    ]
+  },
+  "/v1/appStoreVersions/v-old/appStoreVersionLocalizations": {
+    "data": [
+      {
+        "type": "appStoreVersionLocalizations",
+        "id": "loc-old-en",
+        "attributes": {
+          "locale": "en-US",
+          "description": "A puzzle.",
+          "keywords": "puzzle",
+          "supportUrl": "https://example.com/help",
+          "whatsNew": null
+        }
+      }
+    ]
+  },
+  "/v1/appStoreVersionLocalizations/loc-old-en/appScreenshotSets": {
+    "data": [
+      {
+        "type": "appScreenshotSets",
+        "id": "set-old-67",
+        "attributes": {
+          "screenshotDisplayType": "APP_IPHONE_67"
+        }
+      }
+    ]
+  },
+  "/v1/appScreenshotSets/set-old-67/appScreenshots": {
+    "data": [
+      {
+        "type": "appScreenshots",
+        "id": "shot-old-1",
+        "attributes": {
+          "fileName": "home.png",
+          "sourceFileChecksum": "0ld0ld01",
+          "assetDeliveryState": {
+            "state": "COMPLETE",
+            "errors": []
+          }
+        }
+      }
+    ]
+  },
+  "/v1/builds": {
+    "data": [
+      {
+        "type": "builds",
+        "id": "b-1",
+        "attributes": {
+          "version": "7",
+          "processingState": "VALID",
+          "expired": false
         }
       }
     ]

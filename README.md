@@ -145,7 +145,7 @@ exception's type and place only). The text report goes to stderr. stdout is ASCI
 | `check-icon <App.app>` | `mode: "app"`, `app`, `assets_car`, `icon_name`, `icon_found` |
 | `check-icon --store-page URL` | `mode: "store_page"`, `url`, `share_image`, `placeholder` |
 | `api` | `live`, `plan` (list of `method`, `path`, `query`, `body`), and live: `response` |
-| `check-submission` | `live`, `app`, `ready` (`null` in a dry run), `rows` (list of `check`, `ok`, `detail`), `not_checked`, and in a dry run: `plan` (exit 4) |
+| `check-submission` | `live`, `app`, `ready` (`null` in a dry run), `rows` (list of `check`, `ok`, `detail`), `look_at`, `not_checked`, and in a dry run: `plan` and `reads` (exit 4) |
 | `wait-build` | `live`, `app`, `build` (`version`, `processingState`, `expired`, or `null` while not listed), and in a dry run: `plan` (exit 4) |
 | `status` | `live`, `app`, `versions` (list of `platform`, `version`, `state`, `live`, `build`: `version`, `processingState`, `expired`, or `null`), `review_submissions` (list of `platform`, `state`, `submitted`), and in a dry run: `plan` (exit 4) |
 
@@ -298,6 +298,13 @@ row per requirement:
 - per app: a primary category; a privacy policy URL in every app info
   language; every age rating question answered; content rights declared; a
   current price; available in at least one territory
+
+`look_at` lists what is not wrong in itself but often is, and never changes
+`ready`: a screenshot set whose files are the same as the live version's in
+that language (Apple copies them into a new version); a newer `VALID` build of
+the same version and platform than the one attached; a description over 4000
+bytes (Apple counts 4000 characters; Chinese or Japanese text passes 4000 bytes
+first). The listing row gives each text's length.
 
 Exit 0 when every row is ok. Exit 1 (`submission_incomplete`) when one is not:
 its `detail` says what is missing, and the message names every row that failed.

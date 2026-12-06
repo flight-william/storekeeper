@@ -20,8 +20,10 @@ from __future__ import annotations
 import sys
 
 from . import client as client_mod
+from . import submission_look as look
 from .errors import ASCError
 from .jsonapi import (
+    LIVE_STATES,
     answer_id,
     app_id,
     attached_build,
@@ -63,10 +65,13 @@ AGE_RATING_OPTIONAL = (
 READS = (
     "GET /v1/apps/{app}/appStoreVersions",
     "GET /v1/appStoreVersions/{each editable version}/build",
-    "GET /v1/appStoreVersions/{each editable version}/appStoreVersionLocalizations",
+    "GET /v1/appStoreVersions/{each editable version, and the live one}"
+    "/appStoreVersionLocalizations",
     "GET /v1/appStoreVersionLocalizations/{each localization}/appScreenshotSets",
     "GET /v1/appScreenshotSets/{each set}/appScreenshots",
     "GET /v1/appStoreVersions/{each editable version}/appStoreReviewDetail",
+    "GET /v1/builds?filter[app]={app}&filter[preReleaseVersion.version]={version}"
+    "&filter[preReleaseVersion.platform]={platform}",
     "GET /v1/apps/{app}/appInfos",
     "GET /v1/appInfos/{editable app info}/primaryCategory",
     "GET /v1/appInfos/{editable app info}/appInfoLocalizations",
@@ -100,7 +105,11 @@ def _named(v: dict) -> str:
     return f"{attr(v, 'platform')} {attr(v, 'versionString')} {version_state(v)}"
 
 
-def rows_for(api, app: str, platform: str | None = None, version: str | None = None) -> list[dict]:
+def rows_for(
+    api, app: str, platform: str | None = None, version: str | None = None, looks=None
+) -> list[dict]:
+    """The rows; what to look at is appended to `looks` when given."""
+    looks = [] if looks is None else looks
     found = api.get_all(f"/v1/apps/{app}/appStoreVersions")
     if found is None:  # a dry run: what comes next depends on Apple's answer
         return []
@@ -114,8 +123,10 @@ def rows_for(api, app: str, platform: str | None = None, version: str | None = N
         return [row("an editable version exists", False, f"versions: {named}")]
     rows = [row("an editable version exists", True, f"{len(versions)} to check")]
     for v in versions:
-        update = any(released(o) and attr(o, "platform") == attr(v, "platform") for o in found)
-        rows += version_rows(api, v, update=update)
+        same = [o for o in found if attr(o, "platform") == attr(v, "platform")]
+        update = any(released(o) for o in same)
+        live = next((o for o in same if version_state(o) in LIVE_STATES), None)
+        rows += version_rows(api, v, update, {"app": app, "live": live, "looks": looks})
     return rows + app_rows(api, app)
 
 
@@ -127,7 +138,9 @@ def _data(answer) -> dict:
     return (answer or {}).get("data") or {}
 
 
-def version_rows(api, v: dict, update: bool) -> list[dict]:
+def version_rows(api, v: dict, update: bool, ctx: dict) -> list[dict]:
+    """ctx: "app", "live" (the version on sale on this platform, or None) and
+    "looks" (what to look at is appended there)."""
     label = f"{attr(v, 'platform')} {attr(v, 'versionString')}"
     vid = answer_id(v)
     rows = []
@@ -151,22 +164,46 @@ def version_rows(api, v: dict, update: bool) -> list[dict]:
     locs = api.get_all(f"/v1/appStoreVersions/{vid}/appStoreVersionLocalizations")
     names = ", ".join(sorted(str(attr(lc, "locale")) for lc in locs))
     rows.append(row(f"{label} has localizations", bool(locs), names or "none"))
+    seen: dict = {}  # (locale, display type) -> the set's files
     for lc in locs:
-        rows += localization_rows(api, label, lc, update, attr(v, "platform"))
+        rows += localization_rows(api, label, lc, update, attr(v, "platform"), seen)
+        ctx["looks"] += look.long_description(f"{label} {attr(lc, 'locale')}", lc)
     rows.append(review_row(api, label, vid))
+    ctx["looks"] += look.copied_forward(api, label, seen, ctx["live"], screenshot_sets)
+    ctx["looks"] += look.newer_build(api, ctx["app"], v, build)
     return rows
 
 
-def localization_rows(api, label: str, lc: dict, update: bool, platform) -> list[dict]:
+def screenshot_sets(api, lc: dict) -> list[tuple]:
+    """A localization's screenshot sets: [(display type, screenshots)]."""
+    return [
+        (attr(st, "screenshotDisplayType"),
+         api.get_all(f"/v1/appScreenshotSets/{answer_id(st)}/appScreenshots"))
+        for st in api.get_all(f"/v1/appStoreVersionLocalizations/{answer_id(lc)}/appScreenshotSets")
+    ]  # fmt: skip
+
+
+def _listing_detail(attributes: dict, fields) -> str:
+    """Lengths of the texts, "set" for a URL: "description 14, supportUrl set"."""
+    shown = []
+    for name in fields:
+        value = str(attributes.get(name) or "")
+        shown.append(f"{name} set" if name.endswith("Url") else f"{name} {len(value)}")
+    return ", ".join(shown)
+
+
+def localization_rows(api, label, lc: dict, update: bool, platform, seen: dict) -> list[dict]:
     name = f"{label} {attr(lc, 'locale')}"
     fields = LISTING_FIELDS + (("whatsNew",) if update else ())
-    blank = _blank(lc.get("attributes") or {}, fields)
-    rows = [row(f"{name} listing text", not blank, "missing " + ", ".join(blank) if blank else "")]
+    attributes = lc.get("attributes") or {}
+    blank = _blank(attributes, fields)
+    detail = "missing " + ", ".join(blank) if blank else _listing_detail(attributes, fields)
+    rows = [row(f"{name} listing text", not blank, detail)]
     shots, filled = [], set()  # filled: display types whose set holds a shot
-    for st in api.get_all(f"/v1/appStoreVersionLocalizations/{answer_id(lc)}/appScreenshotSets"):
-        in_set = api.get_all(f"/v1/appScreenshotSets/{answer_id(st)}/appScreenshots")
+    for display, in_set in screenshot_sets(api, lc):
         if in_set:
-            filled.add(attr(st, "screenshotDisplayType"))
+            filled.add(display)
+            seen[(attr(lc, "locale"), display)] = look.fingerprint(in_set)
         shots += in_set
     done = [s for s in shots if (attr(s, "assetDeliveryState") or {}).get("state") == "COMPLETE"]
     detail = f"{len(done)}/{len(shots)} delivered"
@@ -251,7 +288,15 @@ def age_rating_row(api, info_id: str) -> dict:
     if not answers:
         return row(name, False, "no declaration")
     missing = sorted(k for k, v in answers.items() if v is None and k not in AGE_RATING_OPTIONAL)
-    return row(name, not missing, "missing " + ", ".join(missing) if missing else "all answered")
+    if not missing:
+        return row(name, True, "all answered")
+    them = "it" if len(missing) == 1 else "them"
+    where = f"answer {them} in App Store Connect's age rating questionnaire"
+    return row(
+        name,
+        False,
+        f"missing {', '.join(missing)}: {where} (Apple adds questions from time to time)",
+    )
 
 
 def territory_row(api, app: str) -> dict:
@@ -274,16 +319,17 @@ def _say(line: str) -> None:
 def check(args, api) -> Outcome:
     result: dict = {
         "live": args.live, "app": args.app, "ready": None, "rows": [],
-        "not_checked": NOT_CHECKED,
+        "look_at": [], "not_checked": NOT_CHECKED,
     }  # fmt: skip
     try:
         if api is None:
             creds = client_mod.credentials_from_env() if args.live else None
             api = client_mod.Client(args.live, creds, out=_say)
-        result["rows"] = rows_for(api, args.app, args.platform, args.version)
+        result["rows"] = rows_for(api, args.app, args.platform, args.version, result["look_at"])
     except ASCError as err:
         return from_error(err, result)
-    unchecked = [f"not checked, look at it before you submit: {item}" for item in NOT_CHECKED]
+    unchecked = [f"look at before you submit: {item}" for item in result["look_at"]]
+    unchecked += [f"not checked, look at it before you submit: {item}" for item in NOT_CHECKED]
     if not args.live:  # exit 4, never 0: 0 means ready, and nothing has been read
         return dry_run("readiness", result, api.plan, READS, unchecked)
     result["ready"] = all(r["ok"] is True for r in result["rows"])

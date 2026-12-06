@@ -117,8 +117,10 @@ Run `storekeeper <command> --help` for every option.
   a live run can make; show the owner both. It exits 4 (`cannot_tell`): a dry run reads nothing, so it is
   never a pass. With the owner's word, run it again with `--live`. It only reads.
 - Submit only when the live run exits 0 with `result.ready` true, the owner has
-  looked at each item in `result.not_checked`, and the owner has said yes to the
-  submission itself.
+  looked at each item in `result.look_at` and `result.not_checked`, and the
+  owner has said yes to the submission itself. A `look_at` item (screenshots
+  copied forward unchanged, a newer build than the attached one, a description
+  over 4000 bytes) is a question for the owner, not a failure.
 - On `submission_incomplete` (exit 1), report each row with `ok` false and
   its `detail`. Fix nothing on the owner's behalf without a plan they
   said yes to.
